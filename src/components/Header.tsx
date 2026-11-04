@@ -115,16 +115,10 @@ export default function Header({ backButton = false }: { backButton?: boolean })
           </div>
 
           <div className="flex items-center gap-3">
-            {userType === 'anon' && (
-              pathname === '/for-salespeople' ? (
-                <Link href="/" className="text-xs text-gray-400 hover:text-gray-600 transition hidden lg:block">
-                  TOPへ戻る
-                </Link>
-              ) : (
-                <Link href="/for-salespeople" className="text-xs text-gray-400 hover:text-gray-600 transition hidden lg:block">
-                  営業担当者として登録
-                </Link>
-              )
+            {userType === 'anon' && pathname === '/for-salespeople' && (
+              <Link href="/" className="text-xs text-gray-400 hover:text-gray-600 transition hidden lg:block">
+                TOPへ戻る
+              </Link>
             )}
             {userType === 'admin' && (
               <>
@@ -144,9 +138,14 @@ export default function Header({ backButton = false }: { backButton?: boolean })
               </>
             )}
             {userType === 'anon' && (
-              <Link href="/auth/login" className="text-sm text-teal-600 hover:text-teal-500 font-semibold px-4 py-1.5 rounded-lg border border-teal-200 hover:bg-teal-50 transition">
-                ログイン
-              </Link>
+              <>
+                <Link href="/auth/login" className="text-sm text-teal-600 hover:text-teal-500 font-semibold px-4 py-1.5 rounded-lg border border-teal-200 hover:bg-teal-50 transition">
+                  ログイン
+                </Link>
+                <Link href="/signup" className="text-sm text-white font-semibold px-4 py-1.5 rounded-lg border border-teal-500 bg-teal-500 hover:bg-teal-400 hover:border-teal-400 transition">
+                  無料会員登録
+                </Link>
+              </>
             )}
             {userType === null && (
               <span className="w-16 h-5 bg-stone-100 rounded animate-pulse inline-block" />
@@ -159,7 +158,9 @@ export default function Header({ backButton = false }: { backButton?: boolean })
           <div className="flex items-center justify-between h-12">
             <div className="flex items-center gap-2">
               {backButton && (
-                <button onClick={() => router.back()} className="text-gray-400 text-sm">← 戻る</button>
+                <button onClick={() => router.back()} aria-label="戻る" className={`text-gray-400 text-sm ${userType === 'anon' ? 'shrink-0 whitespace-nowrap' : ''}`}>
+                  ←<span className={userType === 'anon' ? 'max-[359px]:hidden' : ''}> 戻る</span>
+                </button>
               )}
               <Link href="/">
                 <span className="text-lg font-black text-teal-600 tracking-tight">ERABERU</span>
@@ -184,9 +185,14 @@ export default function Header({ backButton = false }: { backButton?: boolean })
                 </>
               )}
               {userType === 'anon' && (
-                <Link href="/auth/login" className="text-xs text-teal-600 font-semibold px-3 py-1 rounded-lg border border-teal-200 bg-teal-50">
-                  ログイン
-                </Link>
+                <>
+                  <Link href="/auth/login" className="text-xs text-teal-600 font-semibold whitespace-nowrap px-2 py-1 rounded-lg border border-teal-200 bg-teal-50">
+                    ログイン
+                  </Link>
+                  <Link href="/signup" className="text-xs text-white font-semibold whitespace-nowrap px-2 py-1 rounded-lg border border-teal-500 bg-teal-500">
+                    無料会員登録
+                  </Link>
+                </>
               )}
               {userType === null && (
                 <span className="w-16 h-5 bg-stone-100 rounded animate-pulse inline-block" />
