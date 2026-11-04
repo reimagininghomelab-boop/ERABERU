@@ -54,6 +54,7 @@ export default function SalespersonRegisterPage() {
   const [step, setStep] = useState<1 | 2 | 'email_sent'>(1)
   const [initializing, setInitializing] = useState(true)
   const [accountNotAllowed, setAccountNotAllowed] = useState(false)
+  const [emailLinkLoginFailed, setEmailLinkLoginFailed] = useState(false)
   const [registrationResult, setRegistrationResult] = useState<string | null>(null)
   const [registrationIsVerified, setRegistrationIsVerified] = useState(false)
 
@@ -163,6 +164,8 @@ export default function SalespersonRegisterPage() {
   }, [router])
 
   useEffect(() => {
+    // 確認メールのリンクから戻ったか（ログイン処理で URL から消える前に判定する）
+    const fromEmailLink = /[?&#](code|error|error_code)=/.test(window.location.search + window.location.hash)
     const supabase = createClient()
 
     supabase.from('companies').select('id, name, domains').order('name').then(({ data }) => {
@@ -174,6 +177,8 @@ export default function SalespersonRegisterPage() {
         const metadata = session.user.user_metadata as UserMetadata | undefined
         checkSession(session.user.id, metadata)
       } else {
+        // リンクを別のブラウザで開いた・リンクが使用済みなどで、リンクからログインできなかった
+        if (fromEmailLink) setEmailLinkLoginFailed(true)
         setInitializing(false)
       }
     })
@@ -309,7 +314,13 @@ export default function SalespersonRegisterPage() {
     setStep2Loading(false)
   }
 
-  if (initializing) return <div className="min-h-screen bg-stone-100" />
+  if (initializing) {
+    return (
+      <div className="min-h-screen bg-stone-100 flex items-center justify-center text-sm text-stone-400">
+        確認中...
+      </div>
+    )
+  }
 
   if (accountNotAllowed) {
     return (
@@ -396,8 +407,24 @@ export default function SalespersonRegisterPage() {
           )}
         </div>
 
+        {/* 確認メールのリンクからログインできなかった場合 */}
+        {step === 1 && emailLinkLoginFailed && (
+          <div className="bg-white rounded-2xl shadow-sm p-8 text-center">
+            <h2 className="text-lg font-bold text-stone-800 mb-2">確認リンクからログインできませんでした</h2>
+            <p className="text-stone-500 text-sm leading-relaxed mb-6">
+              メールアドレスの確認が完了している場合は、登録したメールアドレスとパスワードでログインして、プロフィール入力を続けられます。
+            </p>
+            <Link
+              href="/auth/login?redirect=/salesperson/register"
+              className="inline-block bg-orange-500 hover:bg-orange-600 text-white font-bold px-6 py-3 rounded-xl transition text-sm"
+            >
+              ログインして続ける
+            </Link>
+          </div>
+        )}
+
         {/* Step 1 */}
-        {step === 1 && (
+        {step === 1 && !emailLinkLoginFailed && (
           <div className="bg-white rounded-2xl shadow-sm p-6">
             <h2 className="font-bold text-stone-700 mb-4">アカウント情報</h2>
             <div className="space-y-3">
