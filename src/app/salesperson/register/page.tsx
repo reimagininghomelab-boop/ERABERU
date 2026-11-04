@@ -39,6 +39,8 @@ const SALES_STYLE_AXES = [
 
 const OTHER_COMPANY_ID = '__other__'
 
+const DUPLICATE_ACCOUNT_NOTICE = '同じメールアドレスで複数のアカウントを作成することはできません。'
+
 type Company = { id: string; name: string; domains: string[] }
 
 type UserMetadata = {
@@ -51,6 +53,7 @@ export default function SalespersonRegisterPage() {
   const [companies, setCompanies] = useState<Company[]>([])
   const [step, setStep] = useState<1 | 2 | 'email_sent'>(1)
   const [initializing, setInitializing] = useState(true)
+  const [accountNotAllowed, setAccountNotAllowed] = useState(false)
   const [registrationResult, setRegistrationResult] = useState<string | null>(null)
   const [registrationIsVerified, setRegistrationIsVerified] = useState(false)
 
@@ -98,6 +101,14 @@ export default function SalespersonRegisterPage() {
     // 登録フォームは新規登録者と承認待ち（pending）の再送信のみ。それ以外の既存プロフィールはダッシュボードへ
     if (profile && profile.status !== 'pending') {
       router.replace('/salesperson/dashboard')
+      return
+    }
+
+    // 営業登録で作成したアカウントには登録時の会社情報がある。施主・QR投稿などのアカウントでは
+    // プロフィール入力へ進ませない（user_metadata は本人が変更できるため画面上の誤操作防止のみ）
+    if (!profile && !userMetadata?.selected_company_id) {
+      setAccountNotAllowed(true)
+      setInitializing(false)
       return
     }
 
@@ -230,12 +241,11 @@ export default function SalespersonRegisterPage() {
       },
     })
 
-    if (signUpError) {
-      setStep1Error(
-        signUpError.message.includes('already registered') || signUpError.message.includes('already been registered')
-          ? 'このメールアドレスはすでに登録されています'
-          : signUpError.message
-      )
+    // 登録済みメールはエラーにならない場合もあるため、エラーで返った場合も同じ画面にして登録有無を表示で区別しない
+    const alreadyRegistered =
+      signUpError?.message.includes('already registered') || signUpError?.message.includes('already been registered')
+    if (signUpError && !alreadyRegistered) {
+      setStep1Error(signUpError.message)
       setStep1Loading(false)
       return
     }
@@ -300,6 +310,20 @@ export default function SalespersonRegisterPage() {
   }
 
   if (initializing) return <div className="min-h-screen bg-stone-100" />
+
+  if (accountNotAllowed) {
+    return (
+      <main className="min-h-screen bg-stone-100">
+        <Header />
+        <div className="max-w-xl mx-auto px-6 py-16 text-center">
+          <div className="bg-white rounded-2xl shadow-sm p-10">
+            <h2 className="text-lg font-bold text-stone-800 mb-3">このアカウントでは営業担当者として登録できません</h2>
+            <p className="text-stone-500 text-sm leading-relaxed">{DUPLICATE_ACCOUNT_NOTICE}</p>
+          </div>
+        </div>
+      </main>
+    )
+  }
 
   if (done) {
     return (
@@ -416,6 +440,7 @@ export default function SalespersonRegisterPage() {
                   className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-300"
                 />
                 <p className="text-xs text-stone-400 mt-1">会社メールアドレス以外（Gmail等）でも登録できます。確認が取れるまで非公開となります。</p>
+                <p className="text-xs text-stone-500 mt-1">{DUPLICATE_ACCOUNT_NOTICE}</p>
               </div>
               <div>
                 <label className="block text-xs font-medium text-stone-500 mb-1">パスワード <span className="text-red-400">*</span></label>
@@ -446,12 +471,13 @@ export default function SalespersonRegisterPage() {
         {step === 'email_sent' && (
           <div className="bg-white rounded-2xl shadow-sm p-8 text-center">
             <div className="text-4xl mb-4">📧</div>
-            <h2 className="text-lg font-bold text-stone-800 mb-2">確認メールを送りました</h2>
+            <h2 className="text-lg font-bold text-stone-800 mb-2">登録手続きを受け付けました</h2>
             <p className="text-stone-500 text-sm leading-relaxed">
-              <span className="font-medium text-stone-700">{email}</span> に確認メールを送信しました。<br />
+              <span className="font-medium text-stone-700">{email}</span> に確認メールが届いた場合は、<br />
               メール内のリンクをクリックするとプロフィール入力に進めます。
             </p>
-            <p className="text-xs text-stone-400 mt-4">メールが届かない場合は迷惑メールフォルダをご確認ください。</p>
+            <p className="text-xs text-stone-500 mt-4">{DUPLICATE_ACCOUNT_NOTICE}</p>
+            <p className="text-xs text-stone-400 mt-2">メールが届かない場合は迷惑メールフォルダをご確認ください。</p>
           </div>
         )}
 

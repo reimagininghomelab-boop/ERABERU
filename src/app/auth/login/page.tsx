@@ -29,6 +29,10 @@ function toJapanese(msg: string): string {
   return msg
 }
 
+const DUPLICATE_ACCOUNT_NOTICE = '同じメールアドレスで複数のアカウントを作成することはできません。'
+// 登録済みメールでも signUp がエラーにならない場合があるため、メール送信を断定せず、登録有無で表示を変えない
+const SIGNUP_ACCEPTED_MESSAGE = '登録手続きを受け付けました。確認メールが届いた場合は、メール内のリンクから登録を完了してからログインしてください。'
+
 function LoginContent() {
   const searchParams = useSearchParams()
   const fromQr = searchParams.get('from') === 'qr'
@@ -112,10 +116,10 @@ function LoginContent() {
         // fromQr の場合は onAuthStateChange が SIGNED_IN を拾って qrLinked = true にする
       } else if (mode === 'signup') {
         const { error } = await supabase.auth.signUp({ email, password })
-        if (error) {
+        if (error && !error.message.includes('already registered')) {
           setError(error.message)
         } else {
-          setMessage('登録完了です。ログインモードに切り替えてログインしてください。')
+          setMessage(SIGNUP_ACCEPTED_MESSAGE)
         }
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -217,6 +221,8 @@ function LoginContent() {
               />
             </div>
           )}
+
+          {mode === 'signup' && <p className="text-xs text-gray-500">{DUPLICATE_ACCOUNT_NOTICE}</p>}
 
           {error && <p className="text-sm text-red-500">{error}</p>}
           {message && <p className="text-sm text-green-600">{message}</p>}
