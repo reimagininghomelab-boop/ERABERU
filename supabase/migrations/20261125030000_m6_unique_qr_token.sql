@@ -1,0 +1,47 @@
+-- M6: salesperson_profiles.qr_token に UNIQUE INDEX を追加
+--
+-- 目的:
+--   qr_token に UNIQUE 制約がないため、以下のリスクが存在していた:
+--     - 営業本人が他人の qr_token を自行にコピーし、口コミを自分へ誘導できる
+--     - 再発行時の偶発的な衝突で複数の営業が同一トークンを持つ可能性がある
+--     - 重複が発生した場合、get_salesperson_by_qr_token が意図しない営業を返す可能性がある
+--
+-- 前提確認（dev SQL Editor で実施済み）:
+--   - 既存の重複: 0 件
+--   - qr_token の型: uuid、NOT NULL、DEFAULT gen_random_uuid()
+--   - 既存 INDEX: なし
+--   - get_salesperson_by_qr_token には LIMIT 1 あり
+--
+-- 設計:
+--   - qr_token は NOT NULL のため部分 INDEX にしない
+--   - CONCURRENTLY は使用しない（dev 適用の単純化・RLS の変更なし）
+--   - 既存の QR 生成（crypto.randomUUID() / gen_random_uuid()）・再発行フローは変更しない
+--   - RPC・フロント・API・RLS は変更しない
+--
+-- 触れないもの:
+--   - get_salesperson_by_qr_token の定義・権限
+--   - submit_email_verified_review、submit_authenticated_review の定義・権限
+--   - anonymous_reviews.qr_token（別テーブル）
+--   - M3・M4 で適用済みの REVOKE / RPC
+
+CREATE UNIQUE INDEX salesperson_profiles_qr_token_key
+  ON public.salesperson_profiles (qr_token);
+
+-- ============================================================
+-- 適用後の確認クエリ（dev SQL Editor で手動実行）
+-- ============================================================
+--
+-- (1) INDEX の存在確認
+--   SELECT indexname, indexdef
+--   FROM pg_indexes
+--   WHERE schemaname = 'public'
+--     AND tablename = 'salesperson_profiles'
+--     AND indexname = 'salesperson_profiles_qr_token_key';
+--
+--   期待値: 1 行返ること
+--   期待 indexdef: CREATE UNIQUE INDEX salesperson_profiles_qr_token_key
+--                  ON public.salesperson_profiles USING btree (qr_token)
+--
+-- (2) 重複挿入の拒否確認（必須）
+--   -- UI から QR を再発行し、正常に新しい QR が発行されること（エラーなし）を確認する
+--   -- 管理画面・ダッシュボード両方で再発行操作を実施すること

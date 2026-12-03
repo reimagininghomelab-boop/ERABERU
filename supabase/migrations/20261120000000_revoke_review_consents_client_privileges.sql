@@ -1,0 +1,89 @@
+-- review_consents の anon / authenticated / PUBLIC 権限を剥奪する
+--
+-- 目的:
+--   public.review_consents（口コミ投稿時の同意記録。user_id・email_hash・ip_address・user_agent を含む）は
+--   アプリから service_role でのみ INSERT される。anon / authenticated に残っている広範な GRANT は
+--   呼び出し元が存在しない。現状は RLS 有効・ポリシー 0 件のため行は返らないが、
+--   TRUNCATE は RLS の対象外であり、将来ポリシーが追加された際の露出も防ぐため、GRANT 側でも封鎖する（多層防御）。
+--
+-- 適用前の dev 調査結果（ERABERU-dev・確認済み）:
+--   RLS            : enabled
+--   ポリシー       : 0 件
+--   GRANT          : anon / authenticated に広範な権限あり
+--   DB 関数・VIEW・Publication からの直接依存 : 無し
+--   ユーザー定義トリガー : 無し
+--
+-- 現行コードの利用経路（全件調査済み）:
+--   INSERT : src/app/api/review/submit-authenticated/route.ts（service_role）
+--            src/app/api/review/submit-email-verified/route.ts（service_role）
+--            いずれも .select() を付けない INSERT（return=minimal）のため、service_role に必要なのは INSERT のみ
+--   SELECT / UPDATE / DELETE / upsert : 0 件
+--   ブラウザ（anon / authenticated）・Edge Function・管理画面からの参照 : 0 件
+--
+-- 列単位の権限:
+--   PostgreSQL ではテーブル単位の REVOKE は、各列の同種の列単位権限も合わせて剥奪する。
+--   このため REVOKE ALL ON TABLE で、独立して付与された列単位の SELECT / INSERT / UPDATE / REFERENCES も剥奪される。
+--   適用後の確認クエリで列単位の残存が 0 件であることを確認する。
+--
+-- 触れないもの:
+--   service_role / postgres の権限、RLS の有効状態、ポリシー、テーブル定義、列、制約、インデックス、
+--   シーケンス、トリガー、関数、他のテーブル
+--
+-- 適用前の確認クエリ（手動・読み取り専用。結果をロールバック用に保存する）:
+--   SELECT grantee, privilege_type
+--   FROM information_schema.role_table_grants
+--   WHERE table_schema = 'public' AND table_name = 'review_consents'
+--   ORDER BY grantee, privilege_type;
+--
+--   SELECT grantee, column_name, privilege_type
+--   FROM information_schema.column_privileges
+--   WHERE table_schema = 'public' AND table_name = 'review_consents'
+--     AND grantee IN ('PUBLIC', 'anon', 'authenticated')
+--   ORDER BY grantee, column_name, privilege_type;
+--
+--   -- 他テーブルの RLS ポリシーが review_consents を参照していないこと（参照があると呼び出し元ロールで評価され権限エラーになる）
+--   SELECT schemaname, tablename, policyname
+--   FROM pg_policies
+--   WHERE coalesce(qual, '') || ' ' || coalesce(with_check, '') ~ 'review_consents';
+--   → 0 行であること
+--
+--   -- 所有者（REVOKE は付与者・所有者の権限で行われる。postgres 以外の場合は付与者を確認する）
+--   SELECT pg_get_userbyid(relowner) AS owner FROM pg_class WHERE oid = 'public.review_consents'::regclass;
+
+REVOKE ALL PRIVILEGES
+ON TABLE public.review_consents
+FROM PUBLIC, anon, authenticated;
+
+-- 適用後の確認クエリ（手動・読み取り専用）:
+--   SELECT r.rolname AS role,
+--          has_table_privilege(r.rolname, 'public.review_consents', 'SELECT')     AS sel,
+--          has_table_privilege(r.rolname, 'public.review_consents', 'INSERT')     AS ins,
+--          has_table_privilege(r.rolname, 'public.review_consents', 'UPDATE')     AS upd,
+--          has_table_privilege(r.rolname, 'public.review_consents', 'DELETE')     AS del,
+--          has_table_privilege(r.rolname, 'public.review_consents', 'TRUNCATE')   AS trn,
+--          has_table_privilege(r.rolname, 'public.review_consents', 'REFERENCES') AS ref,
+--          has_table_privilege(r.rolname, 'public.review_consents', 'TRIGGER')    AS trg
+--   FROM pg_roles r
+--   WHERE r.rolname IN ('anon', 'authenticated', 'service_role')
+--   ORDER BY r.rolname;
+--   → anon / authenticated : すべて false
+--   → service_role        : 適用前と同一（少なくとも ins = true）
+--
+--   SELECT grantee, column_name, privilege_type
+--   FROM information_schema.column_privileges
+--   WHERE table_schema = 'public' AND table_name = 'review_consents'
+--     AND grantee IN ('PUBLIC', 'anon', 'authenticated');
+--   → 0 行
+--
+--   SELECT relrowsecurity FROM pg_class WHERE oid = 'public.review_consents'::regclass;
+--   → true のまま
+--
+-- 適用後テスト:
+--   - ログイン施主で口コミ投稿（/api/review/submit-authenticated）→ 成功し、review_consents に 1 行追加
+--   - QR 経由のメール認証投稿（/api/review/submit-email-verified）→ 成功し、review_consents に 1 行追加
+--   - anon キー・一般ユーザー JWT で review_consents を SELECT / INSERT → 権限エラー
+--
+-- ロールバック（必要な場合のみ手動実行）:
+--   適用前の確認クエリで保存した権限を、ロールごとに GRANT し直す。
+--   例（適用前に全権限が付与されていた場合）:
+--   GRANT ALL PRIVILEGES ON TABLE public.review_consents TO anon, authenticated;

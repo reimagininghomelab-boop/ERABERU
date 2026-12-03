@@ -1,0 +1,176 @@
+-- anonymous_reviews の SELECT ポリシーを開示済みバイヤーに限定する
+--
+-- 目的:
+--   anonymous_reviews の既存ポリシー "authenticated can select visible anonymous_reviews"
+--   は USING 条件が status = 'visible' のみであり、認証済みユーザー全員が
+--   全営業の口コミテキスト（content 列）を読み取れる。
+--   これは有料開示（¥1,000）の制御を迂回しており、P0 脆弱性として扱う。
+--
+--   このポリシーを「unlocked_profiles にレコードが存在する開示済みバイヤー」に
+--   限定するポリシーへ入れ替え、口コミ本文の閲覧を有料開示後に制限する。
+--
+-- 適用前の anonymous_reviews RLS ポリシー（dev DB 確認済み）:
+--
+--   1. admin can select anonymous_reviews          (SELECT) ← 維持
+--   2. admin can update anonymous_reviews          (UPDATE) ← 維持
+--   3. admin can update status of anonymous_reviews (UPDATE) ← 維持
+--   4. authenticated can read own reviews          (SELECT) ← 維持
+--   5. authenticated can select visible anonymous_reviews (SELECT) ← 本 migration で入れ替え
+--   6. salesperson can read own anonymous_reviews   (SELECT) ← 維持
+--   7. user can select own anonymous_reviews        (SELECT) ← 維持
+--
+--   RLS: enabled
+--   user_id / email_hash / qr_token / ip_address の SELECT 権限は authenticated から剥奪済み
+--
+-- 設計:
+--   - contract_reviews で実証済みの unlocked_profiles サブクエリパターンを使用する
+--     （参照: 20261009074331 の設計コメント lines 15-16）
+--   - unlocked_profiles の RLS（buyer_id = auth.uid()）は anonymous_reviews を参照しない
+--     → 再帰なし
+--   - unlocked_profiles(buyer_id, agent_id) は UNIQUE 制約でインデックスあり
+--   - PostgreSQL は複数の PERMISSIVE ポリシーを OR で評価するため、
+--     ポリシー 1/4/6/7 による管理者・営業本人・口コミ投稿者のアクセスは影響を受けない
+--   - RLS の USING 条件はセキュリティバリア式として行フィルタリング時に評価される。
+--     列レベルの REVOKE は行フィルタリング後に最終出力へ適用されるため、
+--     user_id 列の SELECT 権限が authenticated から剥奪済みでも、
+--     ポリシー 4/7 内の user_id = auth.uid() は正常に動作する
+--
+-- 触れないもの:
+--   既存ポリシー 1-4・6-7、UPDATE ポリシー、INSERT ポリシー、
+--   テーブル定義、列権限、RPC、GRANT
+--
+-- 影響:
+--   - 開示済みバイヤー: status = 'visible' の口コミを閲覧可能（入れ替え後のポリシーが一致）
+--   - 未開示の認証済みユーザー: 他人の口コミは閲覧不可になる
+--     → 自分の口コミはポリシー 4/7 で閲覧継続
+--   - 営業本人: ポリシー 6 で閲覧継続
+--   - 管理者: ポリシー 1 で閲覧継続
+--   - SECURITY DEFINER RPC（get_salesperson_review_stats 等）: RLS バイパスのため影響なし
+--   - 検索ページ（search/page.tsx:460-465）: 未開示営業の他人の口コミが非表示になる
+--     → 口コミ件数・平均評価は get_salesperson_review_stats RPC（anon 呼出可）で提供継続
+--   - 詳細ページ（salesperson/[id]/page.tsx:120-126）: applyUnlockedData() 内で
+--     開示確認後にのみ呼ばれるため動作不変
+--
+-- UNLOCK_PAUSED = true の影響:
+--   現在 unlocked_profiles にレコードがないため、RLS 修正後は一般ユーザーの
+--   他人の口コミ閲覧が全て制限される。これは P0 修正として正しい動作。
+--   有料開示再開後に正常化する。
+
+-- ポリシーの入れ替え
+-- 注: Supabase CLI 経由の適用では migration ファイル全体がトランザクション内で実行されるため原子的。
+--     SQL Editor で手動実行する場合は BEGIN; ～ COMMIT; でラップして原子性を確保すること。
+--     （BEGIN; なしだと DROP と CREATE が別トランザクションになり、
+--       CREATE 失敗時に DROP だけがコミットされるリスクがある）
+DROP POLICY IF EXISTS "authenticated can select visible anonymous_reviews"
+  ON public.anonymous_reviews;
+
+CREATE POLICY "unlocked buyers can select visible anonymous_reviews"
+  ON public.anonymous_reviews
+  FOR SELECT TO authenticated
+  USING (
+    status = 'visible'
+    AND EXISTS (
+      SELECT 1 FROM public.unlocked_profiles up
+      WHERE up.buyer_id = auth.uid()
+        AND up.agent_id = anonymous_reviews.salesperson_id
+    )
+  );
+
+-- ============================================================
+-- 適用後の確認クエリ（dev SQL Editor で手動実行）
+-- ============================================================
+--
+-- (1) ポリシー一覧の確認
+--   SELECT policyname, cmd, permissive, roles,
+--          pg_get_expr(pol.polqual, pol.polrelid) AS using_expr
+--   FROM pg_policy pol
+--   JOIN pg_class c ON c.oid = pol.polrelid
+--   WHERE c.relname = 'anonymous_reviews'
+--   ORDER BY policyname;
+--
+--   期待値:
+--     - "authenticated can select visible anonymous_reviews" が消えている
+--     - "unlocked buyers can select visible anonymous_reviews" が存在する
+--     - 他の 6 ポリシーが変わらず存在する
+--
+-- (2) 新ポリシーの USING 条件確認
+--   上記クエリの using_expr が以下を含むこと:
+--     (status = 'visible') AND (EXISTS (SELECT 1 FROM unlocked_profiles ...))
+--
+-- (3) 未開示ユーザーの RLS テスト
+--   ※ SQL Editor はデフォルトで postgres ロールになり RLS をバイパスする。
+--     role を切り替えて検証すること:
+--
+--   BEGIN;
+--   SET LOCAL role = 'authenticated';
+--   SET LOCAL "request.jwt.claims" = '{"sub": "<テストユーザーUUID>", "role": "authenticated"}';
+--   SELECT id, content FROM public.anonymous_reviews
+--   WHERE salesperson_id = '<対象営業ID>' AND status = 'visible'
+--   LIMIT 5;
+--   ROLLBACK; -- テストのため変更不要
+--
+--   期待値: 自分（<テストユーザーUUID>）が投稿した口コミのみ返る。
+--           他人の口コミは 0 行（新ポリシーにより未開示ユーザーはアクセス不可）。
+--
+-- (4) 開示済みバイヤーの RLS テスト
+--   ※ UNLOCK_PAUSED = true のため現在 unlocked_profiles にレコードがない。
+--     有料開示再開後に実施するか、以下でテストレコードを挿入してから検証すること
+--     （検証後は必ず DELETE すること）:
+--
+--   INSERT INTO public.unlocked_profiles (buyer_id, agent_id)
+--   VALUES ('<バイヤーUUID>', '<対象営業ID>');
+--
+--   BEGIN;
+--   SET LOCAL role = 'authenticated';
+--   SET LOCAL "request.jwt.claims" = '{"sub": "<バイヤーUUID>", "role": "authenticated"}';
+--   SELECT id, content FROM public.anonymous_reviews
+--   WHERE salesperson_id = '<対象営業ID>' AND status = 'visible'
+--   LIMIT 5;
+--   ROLLBACK;
+--
+--   期待値: visible な口コミが返ること。
+--
+-- (5) 管理者の取得テスト（postgres ロールのまま実行可）
+--   SELECT count(*) FROM anonymous_reviews;
+--   → 全行が返ることを確認（ポリシー 1 が処理）
+--
+-- (6) 営業本人の取得テスト（postgres ロールのまま実行可）
+--   SELECT id, status FROM anonymous_reviews
+--   WHERE salesperson_id = '<自分のプロフィールID>';
+--   → 全 status の口コミが返ることを確認（ポリシー 6 が処理）
+--
+-- (7) SECURITY DEFINER RPC の影響確認
+--   SELECT * FROM get_salesperson_review_stats('<営業ID>');
+--   → 集計値が変わらないことを確認
+--
+-- ============================================================
+-- 既存機能の回帰確認
+-- ============================================================
+--
+-- (8) 詳細ページ開示済みビュー（salesperson/[id]/page.tsx: applyUnlockedData 内）
+--   テスト(4) でバイヤーが visible 口コミを取得できることを確認する。
+--   applyUnlockedData() は get_unlocked_salesperson_profile RPC 後にのみ呼ばれるため、
+--   新ポリシーの条件（unlocked_profiles に一致）と整合する。
+--
+-- (9) ダッシュボード自分宛口コミ（salesperson/dashboard/page.tsx:131-136）
+--   テスト(6)（営業本人ロール）で salesperson_id を絞り込み、全 status が返ることを確認。
+--   ポリシー 6 が処理するため新ポリシーの影響外。
+--
+-- (10) 管理画面全口コミ取得（admin/page.tsx:193-196）
+--   テスト(5)（管理者ロール）で全行が返ることを確認。ポリシー 1 が処理。
+--
+-- (11) get_my_reviews RPC（authenticated 呼出し）
+--   SELECT * FROM public.get_my_reviews(NULL);
+--   → 自分の口コミが返ること、user_id が含まれないこと（SECURITY DEFINER のため影響なし）
+--
+-- ============================================================
+-- ロールバック（必要な場合のみ手動実行）
+-- ============================================================
+--
+-- 旧ポリシー（P0 脆弱性を含む）への復帰は行わない。
+-- ロールバックが必要な場合は、新ポリシーを削除する。
+-- 結果: ポリシー 1/4/6/7 のみが残り、管理者・営業本人・口コミ投稿者のみ
+-- 閲覧可能になる（開示済みバイヤーも閲覧不可）。P0 より安全な状態。
+--
+--   DROP POLICY IF EXISTS "unlocked buyers can select visible anonymous_reviews"
+--     ON public.anonymous_reviews;
