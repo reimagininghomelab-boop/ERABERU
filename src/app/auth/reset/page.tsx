@@ -39,8 +39,8 @@ export default function ResetPasswordPage() {
     <main className="min-h-screen bg-stone-100">
       <header className="bg-gray-900 px-6 py-4">
         <div className="max-w-5xl mx-auto flex items-baseline gap-2">
-          <Link href="/" className="text-2xl font-black text-white tracking-tight">ERABERU</Link>
-          <span className="text-xs text-gray-400">営業マンの通知表サイト</span>
+          <Link href="/" className="text-lg font-black text-white tracking-tight">いえづくりのヒト推し</Link>
+          <span className="text-xs text-gray-400">注文住宅の担当者選び</span>
         </div>
       </header>
 

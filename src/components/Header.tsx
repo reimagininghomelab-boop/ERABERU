@@ -101,7 +101,7 @@ export default function Header({ backButton = false }: { backButton?: boolean })
                 </button>
               )}
               <Link href="/" className="flex items-baseline gap-1.5">
-                <span className="text-xl font-black text-teal-600 tracking-tight">ERABERU</span>
+                <span className="text-base font-black text-teal-600 tracking-tight">いえづくりのヒト推し</span>
                 <span className="text-xs text-gray-400 hidden lg:block">注文住宅の担当者選び</span>
               </Link>
             </div>
@@ -163,7 +163,7 @@ export default function Header({ backButton = false }: { backButton?: boolean })
                 </button>
               )}
               <Link href="/">
-                <span className="text-lg font-black text-teal-600 tracking-tight">ERABERU</span>
+                <span className="text-sm font-black text-teal-600 tracking-tight">いえづくりのヒト推し</span>
               </Link>
             </div>
             <div className="flex items-center gap-2">

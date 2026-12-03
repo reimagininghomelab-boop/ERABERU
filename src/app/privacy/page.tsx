@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 export const metadata: Metadata = {
-  title: 'ERABERU プライバシーポリシー',
+  title: 'いえづくりのヒト推し プライバシーポリシー',
 }
 
 export default function PrivacyPage() {
@@ -13,9 +13,9 @@ export default function PrivacyPage() {
       </header>
 
       <main className="max-w-3xl mx-auto px-6 py-12">
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">ERABERU プライバシーポリシー</h1>
+        <h1 className="text-2xl font-bold text-gray-900 mb-2">いえづくりのヒト推し プライバシーポリシー</h1>
         <p className="text-sm text-gray-600 mb-8 leading-relaxed">
-          ERABERU運営者（以下「当運営者」といいます。）は、当運営者が提供する住宅営業担当者の情報掲載・検索・口コミ投稿・マッチングサービス「ERABERU」（以下「本サービス」といいます。）において取得する利用者の個人情報およびプライバシーに関する情報を、個人情報の保護に関する法律その他関係法令を遵守し、以下の方針に基づき適切に取り扱います。
+          いえづくりのヒト推し運営者（以下「当運営者」といいます。）は、当運営者が提供する住宅営業担当者の情報掲載・検索・口コミ投稿・マッチングサービス「いえづくりのヒト推し」（以下「本サービス」といいます。）において取得する利用者の個人情報およびプライバシーに関する情報を、個人情報の保護に関する法律その他関係法令を遵守し、以下の方針に基づき適切に取り扱います。
         </p>
 
         <Section title="第1条　取得する情報">
@@ -230,7 +230,8 @@ export default function PrivacyPage() {
 
         <Section title="第15条　お問い合わせ窓口">
           <p className="text-sm text-gray-700 leading-relaxed">
-            本ポリシーに関するお問い合わせ、個人情報の開示、訂正、削除、利用停止等の請求は、本サービス所定のお問い合わせフォームより受け付けます。
+            本ポリシーに関するお問い合わせ、個人情報の開示、訂正、削除、利用停止等の請求は、下記のメールアドレスで受け付けます。<br />
+            ie.hitooshi@gmail.com
           </p>
         </Section>
 
@@ -239,11 +240,10 @@ export default function PrivacyPage() {
           {/* TODO: 制定日を正式公開日に差し替え */}
           <p>制定日：2026年●月●日</p>
           {/* TODO: 運営者の正式名称に差し替え */}
-          <p>運営者：ERABERU運営者</p>
+          <p>運営者：いえづくりのヒト推し運営者</p>
           {/* TODO: 特商法表記ページ公開時に所在地を記載 */}
           <p>所在地：<Link href="/commercial-transactions" className="text-teal-600 hover:underline">特定商取引法に基づく表記</Link>に記載</p>
-          {/* TODO: お問い合わせフォームのURLに差し替え */}
-          <p>連絡先：お問い合わせフォームによる</p>
+          <p>連絡先：ie.hitooshi@gmail.com</p>
           <div className="mt-4 flex gap-4 text-xs">
             <Link href="/terms" className="text-teal-600 hover:underline">利用規約</Link>
             <Link href="/commercial-transactions" className="text-teal-600 hover:underline">特定商取引法に基づく表記</Link>

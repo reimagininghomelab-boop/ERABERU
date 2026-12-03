@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ERABERU｜注文住宅の担当者選び",
+  title: "いえづくりのヒト推し｜注文住宅の担当者選び",
   description: "注文住宅の営業担当者を、口コミや提案スタイルから比較して、自分に合う担当者を探せるサービスです。",
 };
 

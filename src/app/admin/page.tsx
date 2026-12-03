@@ -6,6 +6,9 @@ import Header from '@/components/Header'
 import { QRCodeSVG } from 'qrcode.react'
 
 const ADMIN_EMAILS = ['reimagining.home.lab@gmail.com', '1989yo55@gmail.com']
+// 【一時停止】実営業テスト期間中はAI紹介文の生成/再生成を停止する。再開時は false に戻す
+// API 側（/api/ai/sales-intro, /api/ai/auto-regenerate）でも同様に停止している
+const AI_INTRO_PAUSED = true
 
 const SALESPERSON_COLUMNS = 'id, real_name, family_name, given_name, company_name, area_prefecture, experience_years, bio, status, is_visible, is_verified, ai_summary, qr_token, created_at'
 
@@ -17,12 +20,21 @@ const STATUS_TRANSITIONS = {
 } as const
 type StatusAction = keyof typeof STATUS_TRANSITIONS
 
-type SalespersonCategory = 'pending' | 'public' | 'selfHidden' | 'adminHidden' | 'other'
-type SalespersonState = { status?: string | null; is_visible?: boolean | null }
+// pending: 会社メール確認済み・運営承認待ち / pendingUnverified: 会社メール未確認（または確認状態を取得できない）
+type SalespersonCategory = 'pending' | 'pendingUnverified' | 'public' | 'selfHidden' | 'adminHidden' | 'other'
+type SalespersonState = { id?: string; status?: string | null; is_visible?: boolean | null }
+
+type CompanyEmailState = { email: string | null; verifiedAt: string | null }
+// undefined: 読み込み中 / null: 取得失敗（migration 未適用・権限不足など）
+type CompanyEmailMap = Record<string, CompanyEmailState> | null | undefined
 
 // どの営業も必ずいずれか1区分に入る（判定できないものは other）
-const classifySalesperson = (a: SalespersonState): SalespersonCategory => {
-  if (a.status === 'pending') return 'pending'
+// 会社メールの確認状態は company_email_verified_at で判定する（is_verified はドメイン一致のみを表す）。
+// 確認状態を取得できていない間は、確認済みとして分類しない
+const classifySalesperson = (a: SalespersonState, companyEmailMap: CompanyEmailMap): SalespersonCategory => {
+  if (a.status === 'pending') {
+    return companyEmailMap && a.id && companyEmailMap[a.id]?.verifiedAt ? 'pending' : 'pendingUnverified'
+  }
   if (a.status === 'active' && a.is_visible === true) return 'public'
   if (a.status === 'active' && a.is_visible === false) return 'selfHidden'
   if (a.status === 'admin_hidden') return 'adminHidden'
@@ -49,6 +61,24 @@ const fetchApplications = async () => {
   } catch (e) {
     console.error('[admin] salesperson_profiles load exception', e)
     return { data: null, error: '営業マン一覧の読み込み中にエラーが発生しました。' }
+  }
+}
+
+// 会社メールと確認状態は一覧とは別に取得する。取得できなくても一覧の表示・操作は止めない
+const fetchCompanyEmails = async (): Promise<Record<string, CompanyEmailState> | null> => {
+  try {
+    const { data, error } = await createClient()
+      .from('salesperson_profiles')
+      .select('id, application_email, company_email_verified_at')
+    if (error) {
+      console.error('[admin] company email load error', { code: error.code })
+      return null
+    }
+    const map: Record<string, CompanyEmailState> = {}
+    ;(data ?? []).forEach((a) => { map[a.id] = { email: a.application_email, verifiedAt: a.company_email_verified_at } })
+    return map
+  } catch {
+    return null
   }
 }
 
@@ -107,6 +137,8 @@ export default function AdminPage() {
   const [anonApprovingId, setAnonApprovingId] = useState<string | null>(null)
   const [qrReissuingId, setQrReissuingId] = useState<string | null>(null)
   const [qrTokenMap, setQrTokenMap] = useState<Record<string, string>>({})
+  // undefined は読み込み中、null は取得失敗（migration 未適用・権限不足など）
+  const [companyEmailMap, setCompanyEmailMap] = useState<CompanyEmailMap>(undefined)
 
   const applyApplications = (appData: typeof applications) => {
     setApplications(appData)
@@ -127,6 +159,8 @@ export default function AdminPage() {
     if (applicationsRetrying) return
     setApplicationsRetrying(true)
     const result = await fetchApplications()
+    setCompanyEmailMap(undefined)
+    fetchCompanyEmails().then(setCompanyEmailMap)
     if (result.data) {
       applyApplications(result.data)
       setApplicationsLoadError(null)
@@ -149,6 +183,7 @@ export default function AdminPage() {
         router.replace('/')
         return
       }
+      fetchCompanyEmails().then(setCompanyEmailMap)
       const [{ data: reviewData }, { data: agentData }, applicationsResult, { data: anonData }, { data: offerData }] = await Promise.all([
         supabase
           .from('contract_reviews')
@@ -440,6 +475,15 @@ export default function AdminPage() {
   const pending = allReviews.filter((r) => !isVisible(r) && !isSuperseded(r))
   const approved = allReviews.filter((r) => isVisible(r))
 
+  // 担当者管理タブの件数は「会社メール確認済み・運営承認待ち」のみ。
+  // 確認状態を取得できなかった場合は件数を確定できないため、pending があれば「?」を表示する
+  const readyApplicationCount = applications.filter((a) => classifySalesperson(a, companyEmailMap) === 'pending').length
+  const hasPendingApplications = applications.some((a) => a.status === 'pending')
+  const applicationBadge =
+    companyEmailMap === null ? (hasPendingApplications ? '?' : null)
+    : readyApplicationCount > 0 ? String(readyApplicationCount)
+    : null
+
   return (
     <main className="min-h-screen bg-stone-100">
       <Header backButton />
@@ -499,9 +543,9 @@ export default function AdminPage() {
             }`}
           >
             担当者管理
-            {applications.filter((a) => a.status === 'pending').length > 0 && (
+            {applicationBadge && (
               <span className="ml-2 bg-white text-blue-500 text-xs px-1.5 py-0.5 rounded-full font-bold">
-                {applications.filter((a) => a.status === 'pending').length}
+                {applicationBadge}
               </span>
             )}
           </button>
@@ -651,15 +695,25 @@ export default function AdminPage() {
 
         {/* 担当者管理 */}
         {tab === 'salesperson' && (() => {
-          const groups: { key: SalespersonCategory; title: string; titleColor: string; apps: typeof applications }[] = [
-            { key: 'pending', title: '承認待ち', titleColor: 'text-blue-600', apps: [] },
+          // 会社メール未確認グループの見出し・説明は、確認状態の取得状況（読み込み中・失敗）で切り替える
+          const unverifiedGroupTitle =
+            companyEmailMap === undefined ? '会社メール確認状態を読み込み中'
+            : companyEmailMap === null ? '会社メール確認状態を取得できません'
+            : '会社メール未確認'
+          const unverifiedGroupNote =
+            companyEmailMap === undefined ? '読み込みが完了すると、会社メール確認済みの営業は「承認待ち」に表示されます。'
+            : companyEmailMap === null ? '確認状態を取得できないため、ここに表示しています。この中に会社メール確認済みの営業が含まれる可能性があります。ページを再読み込みしてください。'
+            : '本人の会社メール確認待ちです。確認後、所属会社の登録ドメインと一致すれば自動で公開され、一致しない場合は「承認待ち」に移ります。'
+          const groups: { key: SalespersonCategory; title: string; titleColor: string; note?: string; apps: typeof applications }[] = [
+            { key: 'pending', title: '承認待ち（会社メール確認済み）', titleColor: 'text-blue-600', apps: [] },
+            { key: 'pendingUnverified', title: unverifiedGroupTitle, titleColor: 'text-amber-700', note: unverifiedGroupNote, apps: [] },
             { key: 'public', title: '公開中', titleColor: 'text-green-600', apps: [] },
             { key: 'selfHidden', title: '本人非公開', titleColor: 'text-gray-700', apps: [] },
             { key: 'adminHidden', title: '管理者非公開', titleColor: 'text-orange-600', apps: [] },
             { key: 'other', title: 'その他', titleColor: 'text-gray-600', apps: [] },
           ]
           applications.forEach((a) => {
-            groups.find((g) => g.key === classifySalesperson(a))!.apps.push(a)
+            groups.find((g) => g.key === classifySalesperson(a, companyEmailMap))!.apps.push(a)
           })
 
           // その他区分に入る status の表示名（未知の値はそのまま表示）
@@ -671,13 +725,17 @@ export default function AdminPage() {
           }
           const categoryBadge: Record<SalespersonCategory, { label: string; color: string }> = {
             pending: { label: '承認待ち', color: 'bg-blue-100 text-blue-600' },
+            pendingUnverified: {
+              label: companyEmailMap ? '会社メール未確認' : '確認状態不明',
+              color: 'bg-amber-100 text-amber-700',
+            },
             public: { label: '公開中', color: 'bg-green-100 text-green-600' },
             selfHidden: { label: '本人非公開', color: 'bg-gray-100 text-gray-700' },
             adminHidden: { label: '管理者非公開', color: 'bg-orange-100 text-orange-600' },
             other: { label: '', color: 'bg-stone-100 text-stone-600' },
           }
           const badgeFor = (a: SalespersonState) => {
-            const category = classifySalesperson(a)
+            const category = classifySalesperson(a, companyEmailMap)
             if (category !== 'other') return categoryBadge[category]
             const label = a.status
               ? (otherStatusLabel[a.status] ?? a.status)
@@ -698,17 +756,28 @@ export default function AdminPage() {
               : null
             return (
             <div key={a.id} className="bg-stone-50 rounded-2xl border border-stone-200 p-6">
-              <div className="flex items-start justify-between mb-3">
-                <div>
+              <div className="flex items-start justify-between gap-3 mb-3">
+                <div className="min-w-0">
                   <p className="text-sm font-semibold text-gray-800">{a.real_name}</p>
                   <p className="text-xs text-gray-700 mt-0.5">{a.company_name}</p>
+                  <p className="text-xs text-gray-600 mt-0.5 break-all">
+                    会社メール：{companyEmailMap === undefined
+                      ? '読み込み中...'
+                      : companyEmailMap === null
+                      ? '取得できません'
+                      : companyEmailMap[a.id]?.email
+                        ? `${companyEmailMap[a.id].email}（${companyEmailMap[a.id].verifiedAt
+                          ? `確認済み ${new Date(companyEmailMap[a.id].verifiedAt as string).toLocaleDateString('ja-JP')}`
+                          : '未確認'}）`
+                        : '未登録'}
+                  </p>
                 </div>
-                <div className="flex flex-col items-end gap-1">
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${badge.color}`}>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${badge.color}`}>
                     {badge.label}
                   </span>
-                  <span className={`text-xs px-2 py-0.5 rounded-full ${a.is_verified ? 'bg-teal-50 text-teal-700' : 'bg-stone-100 text-stone-500'}`}>
-                    {a.is_verified ? '認証済み' : '未認証'}
+                  <span className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${a.is_verified ? 'bg-teal-50 text-teal-700' : 'bg-stone-100 text-stone-500'}`}>
+                    {a.is_verified ? '会社ドメイン一致' : 'ドメイン一致なし'}
                   </span>
                   <p className="text-xs text-gray-600">{new Date(a.created_at).toLocaleDateString('ja-JP')}</p>
                 </div>
@@ -735,7 +804,7 @@ export default function AdminPage() {
                   </div>
                   <div className="flex items-center gap-4">
                     <QRCodeSVG
-                      value={`${process.env.NEXT_PUBLIC_SITE_URL ?? 'https://eigyo-no-tsuchihyo.vercel.app'}/review/${qrTokenMap[a.id]}`}
+                      value={`${process.env.NEXT_PUBLIC_SITE_URL ?? 'https://ie-hitooshi.jp'}/review/${qrTokenMap[a.id]}`}
                       size={80}
                       bgColor="#ffffff"
                       fgColor="#1c1917"
@@ -768,10 +837,10 @@ export default function AdminPage() {
                 )}
                 <button
                   onClick={() => handleGenerateAiIntro(a.id)}
-                  disabled={aiGeneratingId === a.id}
+                  disabled={AI_INTRO_PAUSED || aiGeneratingId === a.id}
                   className="flex-1 bg-purple-500 hover:bg-purple-400 disabled:bg-gray-200 disabled:text-gray-500 text-white font-bold py-2.5 rounded-xl transition text-sm"
                 >
-                  {aiGeneratingId === a.id ? 'AI生成中...' : a.ai_summary ? '✨ AI紹介文を再生成' : '✨ AI紹介文を生成'}
+                  {AI_INTRO_PAUSED ? 'AI紹介文停止中' : aiGeneratingId === a.id ? 'AI生成中...' : a.ai_summary ? '✨ AI紹介文を再生成' : '✨ AI紹介文を生成'}
                 </button>
               </div>
 
@@ -852,7 +921,8 @@ export default function AdminPage() {
               )}
               {groups.filter((g) => g.apps.length > 0).map((g) => (
                 <div key={g.key}>
-                  <p className={`text-xs font-bold mb-3 ${g.titleColor}`}>{g.title}（{g.apps.length}件）</p>
+                  <p className={`text-xs font-bold ${g.note ? 'mb-1' : 'mb-3'} ${g.titleColor}`}>{g.title}（{g.apps.length}件）</p>
+                  {g.note && <p className="text-xs text-gray-500 mb-3 leading-relaxed">{g.note}</p>}
                   <div className="space-y-4">{g.apps.map(renderCard)}</div>
                 </div>
               ))}

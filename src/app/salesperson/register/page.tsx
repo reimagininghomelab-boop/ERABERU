@@ -41,11 +41,22 @@ const OTHER_COMPANY_ID = '__other__'
 
 const DUPLICATE_ACCOUNT_NOTICE = '同じメールアドレスで複数のアカウントを作成することはできません。'
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 type Company = { id: string; name: string; domains: string[] }
+
+// 会社メール確認後の公開経路の見込み（画面上の案内用。最終的な公開状態は確認時のサーバー判定で決まる）
+//   auto: 会社メールのドメインが所属会社の登録ドメインに含まれる / review: 含まれない
+//   other: 「その他の会社」で登録 / unknown: 会社情報を取得できず判定できない
+type PublishOutlook = 'auto' | 'review' | 'other' | 'unknown'
+
+// 確認メールの送信結果。sent 以外では「送りました」と表示しない
+type CompanyEmailNotice = { kind: 'sent' | 'failed' | 'alreadyVerified'; message: string }
 
 type UserMetadata = {
   selected_company_id?: string
   application_company_name?: string
+  company_email?: string
 }
 
 export default function SalespersonRegisterPage() {
@@ -56,12 +67,14 @@ export default function SalespersonRegisterPage() {
   const [accountNotAllowed, setAccountNotAllowed] = useState(false)
   const [emailLinkLoginFailed, setEmailLinkLoginFailed] = useState(false)
   const [registrationResult, setRegistrationResult] = useState<string | null>(null)
-  const [registrationIsVerified, setRegistrationIsVerified] = useState(false)
+  const [publishOutlook, setPublishOutlook] = useState<PublishOutlook>('unknown')
 
   // Step 1
   const [selectedCompanyId, setSelectedCompanyId] = useState('')
   const [companyNameInput, setCompanyNameInput] = useState('')
   const [email, setEmail] = useState('')
+  // 所属会社の確認用。ログイン用メール（email）とは別に保存し、所有確認はしていないため公開判定には使わない
+  const [companyEmail, setCompanyEmail] = useState('')
   const [password, setPassword] = useState('')
   const [step1Loading, setStep1Loading] = useState(false)
   const [step1Error, setStep1Error] = useState('')
@@ -89,13 +102,15 @@ export default function SalespersonRegisterPage() {
   const [step2Loading, setStep2Loading] = useState(false)
   const [step2Error, setStep2Error] = useState('')
   const [done, setDone] = useState(false)
+  // プロフィール保存後の会社メール確認メールの送信結果
+  const [companyEmailNotice, setCompanyEmailNotice] = useState<CompanyEmailNotice | null>(null)
 
-  const checkSession = useCallback(async (userId: string, userMetadata?: UserMetadata) => {
+  const checkSession = useCallback(async (userId: string, appMetadata?: { account_type?: string }, userMetadata?: UserMetadata) => {
     const supabase = createClient()
 
     const { data: profile } = await supabase
       .from('salesperson_profiles')
-      .select('id, status, company_id, application_company_name, family_name, given_name, family_name_kana, given_name_kana, department, core_city, available_prefectures, qualifications, specialties, sales_styles, bio')
+      .select('id, status, company_id, application_company_name, application_email, family_name, given_name, family_name_kana, given_name_kana, department, core_city, available_prefectures, qualifications, specialties, sales_styles, bio')
       .eq('user_id', userId)
       .maybeSingle()
 
@@ -105,9 +120,9 @@ export default function SalespersonRegisterPage() {
       return
     }
 
-    // 営業登録で作成したアカウントには登録時の会社情報がある。施主・QR投稿などのアカウントでは
-    // プロフィール入力へ進ませない（user_metadata は本人が変更できるため画面上の誤操作防止のみ）
-    if (!profile && !userMetadata?.selected_company_id) {
+    // app_metadata.account_type が 'salesperson' でないアカウントは登録画面に進めない。
+    // プロフィールの有無にかかわらずチェックする（既存プロフィールによる免除は禁止）。
+    if (appMetadata?.account_type !== 'salesperson') {
       setAccountNotAllowed(true)
       setInitializing(false)
       return
@@ -128,6 +143,7 @@ export default function SalespersonRegisterPage() {
       if (profile.specialties) setSpecialties(profile.specialties as string[])
       if (profile.sales_styles) setSalesStyles(profile.sales_styles as Record<string, number>)
       if (profile.bio) setBio(profile.bio as string)
+      if (profile.application_email) setCompanyEmail(profile.application_email as string)
 
       // 会社情報の復元: DB最優先
       if (profile.company_id) {
@@ -155,6 +171,7 @@ export default function SalespersonRegisterPage() {
       if (companyId) setSelectedCompanyId(companyId)
       if (companyName) setCompanyNameInput(companyName)
     }
+    if (!profile?.application_email && userMetadata?.company_email) setCompanyEmail(userMetadata.company_email)
 
     localStorage.removeItem('pending_company_id')
     localStorage.removeItem('pending_company_name')
@@ -174,8 +191,9 @@ export default function SalespersonRegisterPage() {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user) {
-        const metadata = session.user.user_metadata as UserMetadata | undefined
-        checkSession(session.user.id, metadata)
+        const appMeta = session.user.app_metadata as { account_type?: string } | undefined
+        const userMeta = session.user.user_metadata as UserMetadata | undefined
+        checkSession(session.user.id, appMeta, userMeta)
       } else {
         // リンクを別のブラウザで開いた・リンクが使用済みなどで、リンクからログインできなかった
         if (fromEmailLink) setEmailLinkLoginFailed(true)
@@ -228,39 +246,41 @@ export default function SalespersonRegisterPage() {
     setStep1Error('')
     if (!selectedCompanyId) { setStep1Error('会社を選択してください'); return }
     if (isOtherCompany && !companyNameInput.trim()) { setStep1Error('会社名を入力してください'); return }
-    if (!email || !password) { setStep1Error('メールアドレスとパスワードを入力してください'); return }
+    if (!email || !password) { setStep1Error('ログイン用メールアドレスとパスワードを入力してください'); return }
+    if (!EMAIL_PATTERN.test(companyEmail.trim())) { setStep1Error('会社メールアドレスを入力してください'); return }
     if (password.length < 6) { setStep1Error('パスワードは6文字以上で入力してください'); return }
 
     setStep1Loading(true)
-    const supabase = createClient()
-
-    const { error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/salesperson/register`,
-        data: {
-          selected_company_id: selectedCompanyId,
+    try {
+      const res = await fetch('/api/salesperson/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          password,
+          company_id: selectedCompanyId,
           application_company_name: isOtherCompany ? companyNameInput.trim() : '',
-        },
-      },
-    })
+          company_email: companyEmail.trim().toLowerCase(),
+        }),
+      })
 
-    // 登録済みメールはエラーにならない場合もあるため、エラーで返った場合も同じ画面にして登録有無を表示で区別しない
-    const alreadyRegistered =
-      signUpError?.message.includes('already registered') || signUpError?.message.includes('already been registered')
-    if (signUpError && !alreadyRegistered) {
-      setStep1Error(signUpError.message)
+      const data = await res.json() as { accepted?: boolean; error?: string }
+      if (!res.ok) {
+        setStep1Error(data.error ?? 'アカウント作成に失敗しました')
+        setStep1Loading(false)
+        return
+      }
+
+      // 同端末・同ブラウザ用のフォールバック
+      localStorage.setItem('pending_company_id', selectedCompanyId)
+      if (isOtherCompany) localStorage.setItem('pending_company_name', companyNameInput.trim())
+
       setStep1Loading(false)
-      return
+      setStep('email_sent')
+    } catch {
+      setStep1Error('通信に失敗しました。時間をおいて再度お試しください。')
+      setStep1Loading(false)
     }
-
-    // 同端末・同ブラウザ用のフォールバック
-    localStorage.setItem('pending_company_id', selectedCompanyId)
-    if (isOtherCompany) localStorage.setItem('pending_company_name', companyNameInput.trim())
-
-    setStep1Loading(false)
-    setStep('email_sent')
   }
 
   const handleProfileSubmit = async () => {
@@ -272,6 +292,7 @@ export default function SalespersonRegisterPage() {
     if (kana.error) { setStep2Error(kana.error); return }
     if (nameChanged && !kanaConfirmed) { setStep2Error('氏名を変更した場合は、フリガナを確認してチェックを入れてください'); return }
     if (!selectedCompanyId) { setStep2Error('会社情報が取得できませんでした。ページを再読み込みしてください。'); return }
+    if (!EMAIL_PATTERN.test(companyEmail.trim())) { setStep2Error('会社メールアドレスを入力してください'); return }
 
     setStep2Loading(true)
 
@@ -286,6 +307,7 @@ export default function SalespersonRegisterPage() {
           given_name_kana: kana.given,
           company_id: selectedCompanyId,
           application_company_name: isOtherCompany ? companyNameInput : null,
+          company_email: companyEmail,
           department: department || null,
           core_city: coreCity || null,
           available_prefectures: availablePrefectures,
@@ -305,7 +327,31 @@ export default function SalespersonRegisterPage() {
       }
 
       setRegistrationResult(data.registrationResult ?? null)
-      setRegistrationIsVerified(data.isVerified ?? false)
+      // 公開経路の見込み。確認時のサーバー判定（confirm_company_email）と同じく、
+      // 小文字にした会社メールのドメインが登録ドメインに完全一致するかで判定する
+      const emailDomain = companyEmail.trim().toLowerCase().split('@')[1] ?? ''
+      setPublishOutlook(
+        isOtherCompany ? 'other'
+        : !selectedCompany || !Array.isArray(selectedCompany.domains) || !emailDomain ? 'unknown'
+        : selectedCompany.domains.includes(emailDomain) ? 'auto'
+        : 'review'
+      )
+
+      // 会社メールに確認メールを送る。送れなかった場合は成功と案内せず、ダッシュボードからの再送を案内する
+      // 409 は「会社メールアドレスは確認済み」（pending の再送信で、確認後にドメイン不一致だった場合）
+      try {
+        const sendRes = await fetch('/api/salesperson/company-email/send', { method: 'POST' })
+        const sendData = await sendRes.json() as { ok?: boolean; error?: string }
+        if (sendRes.ok && sendData.ok) {
+          setCompanyEmailNotice({ kind: 'sent', message: `${companyEmail.trim()} に確認メールを送りました。` })
+        } else if (sendRes.status === 409) {
+          setCompanyEmailNotice({ kind: 'alreadyVerified', message: '会社メールアドレスは確認済みです。' })
+        } else {
+          setCompanyEmailNotice({ kind: 'failed', message: sendData.error ?? '確認メールを送信できませんでした。' })
+        }
+      } catch {
+        setCompanyEmailNotice({ kind: 'failed', message: '確認メールを送信できませんでした。' })
+      }
       setDone(true)
     } catch {
       setStep2Error('通信に失敗しました。時間をおいて再度お試しください。')
@@ -342,45 +388,59 @@ export default function SalespersonRegisterPage() {
         <Header />
         <div className="max-w-xl mx-auto px-6 py-16 text-center">
           <div className="bg-white rounded-2xl shadow-sm p-10">
-            {registrationResult !== 'active' ? (
-              <>
-                <div className="text-4xl mb-4">✅</div>
-                <h2 className="text-xl font-bold text-stone-800 mb-3">登録が完了しました</h2>
-                <p className="text-stone-500 text-sm leading-relaxed mb-6">
-                  現在、運営でプロフィール内容を確認しています。<br />
-                  確認が完了するとプロフィールが公開されます。<br />
-                  ダッシュボードから状況を確認できます。
+            <div className="text-4xl mb-4">✅</div>
+            <h2 className="text-xl font-bold text-stone-800 mb-3">プロフィールを登録しました</h2>
+            {/* 登録 API は常に pending を返す。それ以外が返った場合は見込みを出さず、ダッシュボードの表示に従わせる */}
+            {registrationResult === 'pending' ? (
+              <div className="text-left mb-6 space-y-3">
+                {companyEmailNotice?.kind === 'alreadyVerified' ? (
+                  <div className="px-4 py-3 rounded-xl border bg-blue-50 border-blue-200 text-blue-700 text-sm leading-relaxed">
+                    <p className="font-semibold">{companyEmailNotice.message}</p>
+                    <p className="mt-1">運営が所属を確認してから公開します。公開までお待ちください。</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="px-4 py-3 rounded-xl border bg-orange-50 border-orange-200 text-sm leading-relaxed">
+                      <p className="font-semibold text-orange-700 mb-1">次に行うこと：会社メールアドレスの確認</p>
+                      {companyEmailNotice?.kind === 'sent' ? (
+                        <p className="text-stone-700">
+                          {companyEmailNotice.message}メール内のリンクを開き、「会社メールアドレスを確認する」ボタンを押してください（有効期限24時間）。
+                        </p>
+                      ) : (
+                        <>
+                          <p className="text-amber-700">{companyEmailNotice?.message ?? '確認メールを送信できませんでした。'}</p>
+                          <p className="text-stone-700 mt-1">ダッシュボードの「確認メールを再送する」から再送してください。</p>
+                        </>
+                      )}
+                    </div>
+                    <p className="text-stone-600 text-sm leading-relaxed">
+                      {publishOutlook === 'auto'
+                        ? '会社メールアドレスのドメインが所属会社の登録ドメインと一致する見込みです。確認が完了すると、プロフィールが自動で公開されます。'
+                        : publishOutlook === 'review'
+                          ? '会社メールアドレスのドメインが所属会社の登録ドメインと一致しないため、確認の完了後に運営が所属を確認してから公開します。'
+                          : publishOutlook === 'other'
+                            ? '「その他の会社」で登録されたため、会社メールアドレスの確認後に運営が所属を確認してから公開します。'
+                            : '確認の完了後、所属会社の登録ドメインと一致すれば自動で公開され、一致しない場合は運営の確認後に公開されます。'}
+                    </p>
+                  </>
+                )}
+                <p className="text-stone-400 text-xs leading-relaxed">
+                  公開状態は会社メールアドレスの確認時に確定します。最新の状況はダッシュボードでご確認ください。
                 </p>
-                <Link href="/salesperson/dashboard" className="inline-block bg-orange-500 hover:bg-orange-600 text-white font-bold px-6 py-3 rounded-xl transition text-sm">
-                  ダッシュボードへ
-                </Link>
-              </>
-            ) : registrationIsVerified ? (
-              <>
-                <div className="text-4xl mb-4">✅</div>
-                <h2 className="text-xl font-bold text-stone-800 mb-3">登録が完了しました</h2>
-                <p className="text-stone-500 text-sm leading-relaxed mb-6">
-                  会社メールアドレスのドメインが確認できたため、「会社ドメイン一致」として公開されました。<br />
-                  ダッシュボードから掲載状況や口コミを確認できます。
-                </p>
-                <Link href="/salesperson/dashboard" className="inline-block bg-orange-500 hover:bg-orange-600 text-white font-bold px-6 py-3 rounded-xl transition text-sm">
-                  ダッシュボードへ
-                </Link>
-              </>
+              </div>
             ) : (
-              <>
-                <div className="text-4xl mb-4">✅</div>
-                <h2 className="text-xl font-bold text-stone-800 mb-3">登録が完了しました</h2>
-                <p className="text-stone-500 text-sm leading-relaxed mb-6">
-                  プロフィールは公開されました。<br />
-                  登録メールと会社ドメインが一致しないため、現在「所属会社未確認」と表示されます。<br />
-                  ダッシュボードから掲載状況を確認できます。
-                </p>
-                <Link href="/salesperson/dashboard" className="inline-block bg-orange-500 hover:bg-orange-600 text-white font-bold px-6 py-3 rounded-xl transition text-sm">
-                  ダッシュボードへ
-                </Link>
-              </>
+              <div className="text-left mb-6 space-y-3">
+                {companyEmailNotice && (
+                  <p className={`text-sm leading-relaxed px-4 py-3 rounded-xl border ${companyEmailNotice.kind === 'failed' ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-green-50 border-green-200 text-green-700'}`}>
+                    {companyEmailNotice.message}
+                  </p>
+                )}
+                <p className="text-stone-500 text-sm leading-relaxed">現在の公開状況はダッシュボードでご確認ください。</p>
+              </div>
             )}
+            <Link href="/salesperson/dashboard" className="inline-block bg-orange-500 hover:bg-orange-600 text-white font-bold px-6 py-3 rounded-xl transition text-sm">
+              ダッシュボードへ
+            </Link>
           </div>
         </div>
       </main>
@@ -458,16 +518,27 @@ export default function SalespersonRegisterPage() {
               )}
 
               <div>
-                <label className="block text-xs font-medium text-stone-500 mb-1">メールアドレス <span className="text-red-400">*</span></label>
+                <label className="block text-xs font-medium text-stone-500 mb-1">ログイン用メールアドレス <span className="text-red-400">*</span></label>
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  placeholder="example@gmail.com"
+                  className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-300"
+                />
+                <p className="text-xs text-stone-400 mt-1">個人メールアドレスを推奨します。転職後も利用できるアドレスをおすすめします。</p>
+                <p className="text-xs text-stone-500 mt-1">{DUPLICATE_ACCOUNT_NOTICE}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-stone-500 mb-1">会社メールアドレス <span className="text-red-400">*</span></label>
+                <input
+                  type="email"
+                  value={companyEmail}
+                  onChange={(e) => setCompanyEmail(e.target.value)}
                   placeholder="example@company.co.jp"
                   className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-300"
                 />
-                <p className="text-xs text-stone-400 mt-1">会社メールアドレス以外（Gmail等）でも登録できます。確認が取れるまで非公開となります。</p>
-                <p className="text-xs text-stone-500 mt-1">{DUPLICATE_ACCOUNT_NOTICE}</p>
+                <p className="text-xs text-stone-400 mt-1">所属会社の確認に使用します。ログイン用メールと同じアドレスでも登録できます。</p>
               </div>
               <div>
                 <label className="block text-xs font-medium text-stone-500 mb-1">パスワード <span className="text-red-400">*</span></label>
@@ -529,6 +600,18 @@ export default function SalespersonRegisterPage() {
                   <p className="text-sm font-medium text-stone-700">{companyNameInput}</p>
                 </div>
               )}
+
+              <div className="mb-5">
+                <label className="block text-xs font-medium text-stone-500 mb-1">会社メールアドレス <span className="text-red-400">*</span></label>
+                <input
+                  type="email"
+                  value={companyEmail}
+                  onChange={(e) => setCompanyEmail(e.target.value)}
+                  placeholder="example@company.co.jp"
+                  className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-300"
+                />
+                <p className="text-xs text-stone-400 mt-1">所属会社の確認に使用します。ログイン用メールと同じアドレスでも登録できます。</p>
+              </div>
 
               <h2 className="font-bold text-stone-700 mb-4">基本情報</h2>
               <div className="space-y-4">

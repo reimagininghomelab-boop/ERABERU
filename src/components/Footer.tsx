@@ -30,9 +30,9 @@ export default function Footer() {
       <div className="max-w-4xl mx-auto px-6 py-10 md:py-12">
         {/* サービス説明 */}
         <div className="mb-8">
-          <p className="text-sm font-bold text-[#488a99] mb-2 tracking-wide">ERABERU</p>
+          <p className="text-sm font-bold text-[#488a99] mb-2 tracking-wide">いえづくりのヒト推し</p>
           <p className="text-[11px] text-[#7a8385] leading-relaxed max-w-md">
-            エラベルは、住宅会社の担当者との出会いを通じて、家づくりの不安を減らすサービスです。
+            いえづくりのヒト推しは、住宅会社の担当者との出会いを通じて、家づくりの不安を減らすサービスです。
           </p>
         </div>
 
@@ -62,7 +62,7 @@ export default function Footer() {
         {/* コピーライト */}
         <div className="border-t border-stone-200 pt-6">
           <p className="text-xs text-[#96a0a2]">
-            © {new Date().getFullYear()} エラベル
+            © {new Date().getFullYear()} いえづくりのヒト推し
           </p>
         </div>
       </div>

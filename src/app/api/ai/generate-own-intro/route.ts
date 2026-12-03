@@ -1,9 +1,28 @@
 import { createServerClient } from '@supabase/ssr'
+import { createClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { generateSalesIntro, type SalesIntroInput, type SalesIntroReview } from '@/lib/ai/salesIntro'
 
+// 【一時停止】実営業テスト期間中はAI紹介文の手動生成を停止する。再開時は false に戻す
+const AI_INTRO_PAUSED = true
+
+function getServiceClient() {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!serviceKey) {
+    console.error('[ai/generate-own-intro] SUPABASE_SERVICE_ROLE_KEY is not set')
+    return null
+  }
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
+    auth: { persistSession: false },
+  })
+}
+
 export async function POST() {
+  if (AI_INTRO_PAUSED) {
+    return NextResponse.json({ error: 'AI紹介文の生成は現在停止中です' }, { status: 503 })
+  }
+
   if (!process.env.OPENAI_API_KEY) {
     return NextResponse.json({ error: 'AI生成が設定されていません' }, { status: 500 })
   }
@@ -75,9 +94,14 @@ export async function POST() {
     reviews,
   }
 
+  const admin = getServiceClient()
+  if (!admin) {
+    return NextResponse.json({ error: 'サーバー設定エラー' }, { status: 500 })
+  }
+
   try {
     const result = await generateSalesIntro(input)
-    await supabase.from('salesperson_profiles').update({ ai_summary: result }).eq('id', profile.id)
+    await admin.from('salesperson_profiles').update({ ai_summary: result }).eq('id', profile.id)
     return NextResponse.json({ ok: true })
   } catch (err) {
     const message = err instanceof Error ? err.message : '不明なエラー'

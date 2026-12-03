@@ -9,6 +9,8 @@ const OTHER_COMPANY_ID = '__other__'
 // DB の CHECK 制約・姓名必須チェック（23514）に該当した場合の文言
 const INPUT_ERROR_MESSAGE = '氏名・フリガナの入力内容を確認してください'
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 // salesperson_profiles への書き込み専用（サーバー内でのみ使用。キーをレスポンスに含めない）
 function getServiceClient() {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -50,6 +52,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: '認証が必要です' }, { status: 401 })
   }
 
+  if (!user.email_confirmed_at) {
+    return NextResponse.json({ error: 'メールアドレスの確認が完了していません' }, { status: 403 })
+  }
+  if ((user.app_metadata as Record<string, unknown> | undefined)?.account_type !== 'salesperson') {
+    return NextResponse.json({ error: 'このアカウントでは営業プロフィールを登録できません' }, { status: 403 })
+  }
+
   let body: Record<string, unknown>
   try {
     body = await request.json()
@@ -64,6 +73,7 @@ export async function POST(request: NextRequest) {
     given_name_kana,
     company_id: rawCompanyId,
     application_company_name,
+    company_email,
     department,
     core_city,
     available_prefectures,
@@ -90,6 +100,12 @@ export async function POST(request: NextRequest) {
 
   const applicationCompanyName =
     typeof application_company_name === 'string' ? application_company_name.trim() : ''
+
+  // 会社メールは本人の申告値（所有確認なし）。運営確認用に保存するだけで、公開判定には使わない
+  const companyEmail = typeof company_email === 'string' ? company_email.trim().toLowerCase() : ''
+  if (!EMAIL_PATTERN.test(companyEmail) || companyEmail.length > 254) {
+    return NextResponse.json({ error: '会社メールアドレスを入力してください' }, { status: 400 })
+  }
 
   const prefectureList = Array.isArray(available_prefectures)
     ? available_prefectures.filter((v): v is string => typeof v === 'string')
@@ -132,7 +148,6 @@ export async function POST(request: NextRequest) {
   }
 
   let companyName = ''
-  let isAutoApproved = false
 
   if (!isOtherCompany && companyId) {
     const { data: company, error: companyError } = await supabase
@@ -149,10 +164,6 @@ export async function POST(request: NextRequest) {
     }
 
     companyName = company.name as string
-    const emailDomain = user.email?.split('@')[1]?.toLowerCase() ?? ''
-    isAutoApproved =
-      Array.isArray(company.domains) &&
-      (company.domains as string[]).includes(emailDomain)
   } else {
     companyName = applicationCompanyName
   }
@@ -174,7 +185,7 @@ export async function POST(request: NextRequest) {
     company_name: companyName,
     company_id: companyId,
     application_company_name: isOtherCompany ? applicationCompanyName : null,
-    application_email: user.email ?? null,
+    application_email: companyEmail,
     department: (typeof department === 'string' ? department.trim() : null) || null,
     core_city: (typeof core_city === 'string' ? core_city.trim() : null) || null,
     available_prefectures: prefectureList,
@@ -182,12 +193,11 @@ export async function POST(request: NextRequest) {
     sales_styles: salesStyles,
     bio: (typeof bio === 'string' ? bio.trim() : null) || null,
     specialties: specialtiesList,
-    is_verified: isAutoApproved,
   }
 
   const { data: existing, error: existingError } = await admin
     .from('salesperson_profiles')
-    .select('id, status')
+    .select('id, status, application_email, company_id')
     .eq('user_id', user.id)
     .maybeSingle()
   if (existingError) {
@@ -200,9 +210,15 @@ export async function POST(request: NextRequest) {
     // 既存プロフィールの再送信では status を変更しない（運営が pending にした営業が自分で active に戻せないようにする）
     // 再送信は運営確認待ち（pending）の場合のみ受け付ける。active / suspended / rejected の会社情報を
     // このAPIで書き換えられないよう、確認と更新の間に status が変わった場合も含めて UPDATE 文自体に条件を付ける
+    // 会社メールか所属会社が変わったら、会社メールの確認とドメイン一致を取り消す
+    const companyEmailChanged =
+      (existing.application_email ?? '').trim().toLowerCase() !== companyEmail ||
+      existing.company_id !== companyId
     const { data: updated, error } = await admin
       .from('salesperson_profiles')
-      .update(profileData)
+      .update(companyEmailChanged
+        ? { ...profileData, company_email_verified_at: null, is_verified: false }
+        : profileData)
       .eq('id', existing.id)
       .eq('user_id', user.id)
       .eq('status', 'pending')
@@ -221,13 +237,24 @@ export async function POST(request: NextRequest) {
         { status: 409 }
       )
     }
+    if (companyEmailChanged) {
+      // 変更前の会社メールに送った未使用のトークンを失効させる（確認時にも保存済みの会社メールと照合する）
+      const { error: invalidateError } = await admin
+        .from('company_email_verifications')
+        .update({ invalidated_at: new Date().toISOString() })
+        .eq('salesperson_id', existing.id)
+        .is('used_at', null)
+        .is('invalidated_at', null)
+      if (invalidateError) {
+        console.error('[register-profile] verification invalidate error', { code: invalidateError.code })
+      }
+    }
     registrationResult = updated.status as string
   } else {
-    // 新規登録: 会社ドメイン一致のみ即時公開、それ以外（不一致・ドメイン未登録・その他の会社）は運営確認待ち
-    const status = isAutoApproved ? 'active' : 'pending'
+    // 新規登録は常に運営確認待ち。会社メールの確認後に、所属会社の登録ドメインと一致すれば自動で公開される
     const { error } = await admin
       .from('salesperson_profiles')
-      .insert({ user_id: user.id, ...profileData, status })
+      .insert({ user_id: user.id, ...profileData, is_verified: false, status: 'pending' })
     if (error) {
       console.error('[register-profile] insert error', { code: error.code, message: error.message })
       if (error.code === '23514') {
@@ -235,8 +262,8 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({ error: '登録に失敗しました' }, { status: 500 })
     }
-    registrationResult = status
+    registrationResult = 'pending'
   }
 
-  return NextResponse.json({ registrationResult, isVerified: isAutoApproved })
+  return NextResponse.json({ registrationResult, isVerified: false })
 }

@@ -151,13 +151,13 @@ function LoginContent() {
         </div>
         <div className="w-full max-w-sm bg-white rounded-2xl border border-stone-200 p-6 space-y-4">
           <p className="text-sm text-gray-600 leading-relaxed">
-            ERABERUでは口コミをもとに住宅営業マンを比較・検索できます。
+            いえづくりのヒト推しでは口コミをもとに住宅営業マンを比較・検索できます。
           </p>
           <a
             href="/"
             className="block w-full bg-orange-500 hover:bg-orange-400 text-white font-bold py-3 rounded-xl transition text-sm text-center"
           >
-            ERABERUで営業マンを探す
+            いえづくりのヒト推しで営業マンを探す
           </a>
         </div>
       </main>
@@ -169,8 +169,8 @@ function LoginContent() {
       {/* ヘッダー */}
       <header className="bg-gray-900 px-6 py-4">
         <div className="max-w-5xl mx-auto flex items-baseline gap-2">
-          <Link href="/" className="text-2xl font-black text-white tracking-tight">ERABERU</Link>
-          <span className="text-xs text-gray-400">営業マンの通知表サイト</span>
+          <Link href="/" className="text-lg font-black text-white tracking-tight">いえづくりのヒト推し</Link>
+          <span className="text-xs text-gray-400">注文住宅の担当者選び</span>
         </div>
       </header>
 
@@ -178,7 +178,7 @@ function LoginContent() {
         {fromQr && (
           <div className="mb-6 bg-orange-50 border border-orange-200 rounded-xl px-4 py-3">
             <p className="text-xs text-orange-700 leading-relaxed">
-              ERABERUに登録・ログインすると、投稿した口コミがアカウントに紐づけられます。
+              いえづくりのヒト推しに登録・ログインすると、投稿した口コミがアカウントに紐づけられます。
             </p>
           </div>
         )}

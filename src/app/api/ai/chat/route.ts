@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
 
-const SYSTEM_PROMPT = `あなたはERABERUの住宅営業マンマッチングアシスタントです。
+const SYSTEM_PROMPT = `あなたはいえづくりのヒト推しの住宅営業マンマッチングアシスタントです。
 ユーザーが求める住宅営業マンの条件を、短い自然な会話で引き出してください。
 
 ルール：

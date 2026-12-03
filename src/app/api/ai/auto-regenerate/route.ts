@@ -1,14 +1,32 @@
 import { createServerClient } from '@supabase/ssr'
+import { createClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
 import { generateSalesIntro, type SalesIntroInput, type SalesIntroReview } from '@/lib/ai/salesIntro'
 
 const ADMIN_EMAILS = ['reimagining.home.lab@gmail.com', '1989yo55@gmail.com']
+// 【一時停止】実営業テスト期間中はAI紹介文の自動再生成を停止する。再開時は false に戻す
+const AI_INTRO_PAUSED = true
 const MIN_INTERVAL_DAYS = 30
 const MAX_INTERVAL_DAYS = 180
 const REVIEW_COUNT_THRESHOLD = 3
 
+function getServiceClient() {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!serviceKey) {
+    console.error('[ai/auto-regenerate] SUPABASE_SERVICE_ROLE_KEY is not set')
+    return null
+  }
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
+    auth: { persistSession: false },
+  })
+}
+
 export async function POST(request: NextRequest) {
+  if (AI_INTRO_PAUSED) {
+    return NextResponse.json({ triggered: false, reason: 'AI紹介文は現在停止中です' })
+  }
+
   if (!process.env.OPENAI_API_KEY) {
     return NextResponse.json({ triggered: false, reason: 'OPENAI_API_KEY未設定' }, { status: 500 })
   }
@@ -39,6 +57,11 @@ export async function POST(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user || !ADMIN_EMAILS.includes(user.email ?? '')) {
     return NextResponse.json({ triggered: false, reason: '権限なし' }, { status: 403 })
+  }
+
+  const admin = getServiceClient()
+  if (!admin) {
+    return NextResponse.json({ triggered: false, reason: 'サーバー設定エラー' }, { status: 500 })
   }
 
   // プロフィールと初回承認済み口コミ数を並行取得
@@ -153,7 +176,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const result = await generateSalesIntro(input)
-    await supabase
+    await admin
       .from('salesperson_profiles')
       .update({
         ai_summary: result,

@@ -34,6 +34,7 @@ export default function WriteReviewPage() {
   const [done, setDone] = useState(false)
   const [error, setError] = useState('')
   const [consentAccepted, setConsentAccepted] = useState(false)
+  const [loadError, setLoadError] = useState(false)
 
   useEffect(() => {
     const supabase = createClient()
@@ -62,28 +63,36 @@ export default function WriteReviewPage() {
       if (!sp) { setNotFound(true); return }
       setSalesperson(sp)
 
-      // 権限チェック：このユーザーが対象営業へ offer を送信済み、または既に口コミ投稿済みかを確認
-      const { data: { user: currentUser } } = await supabase.auth.getUser()
-      const [{ count: offerCount }, { data: ownPhaseData }] = await Promise.all([
-        supabase
-          .from('offers')
-          .select('id', { count: 'exact', head: true })
-          .eq('salesperson_id', salesperson_id as string),
-        // RLS "authenticated can read own reviews" で自分のレビューのみ返る
-        supabase
-          .from('anonymous_reviews')
-          .select('phase')
-          .eq('salesperson_id', salesperson_id as string)
-          .eq('user_id', currentUser?.id ?? 'INVALID')
-          .in('phase', ['post_contract', 'after_start', 'after_handover'])
-          .neq('status', 'superseded'),
+      const [
+        { data: hasPermission, error: permissionError },
+        { data: ownPhaseData, error: phaseError },
+      ] = await Promise.all([
+        supabase.rpc('check_authenticated_review_permission', {
+          p_salesperson_id: salesperson_id as string,
+        }),
+        supabase.rpc('get_my_submitted_phases', {
+          p_salesperson_id: salesperson_id as string,
+        }),
       ])
 
-      const hasPermission = (offerCount ?? 0) > 0 || (ownPhaseData ?? []).length > 0
-      if (!hasPermission) { setAccessDenied(true); return }
+      if (permissionError) {
+        console.error('[review/write] check_authenticated_review_permission error:', permissionError)
+        setAccessDenied(true)
+        return
+      }
+      if (hasPermission !== true) { setAccessDenied(true); return }
 
+      if (phaseError) {
+        console.error('[review/write] get_my_submitted_phases error:', phaseError)
+        setLoadError(true)
+        return
+      }
       if (ownPhaseData) {
-        setSubmittedPhases(ownPhaseData.map((r: any) => r.phase))
+        setSubmittedPhases(
+          (ownPhaseData as { phase: string; review_id: string }[])
+            .map((r) => r.phase)
+            .filter((p): p is Phase => PHASES.some((ph) => ph.value === p))
+        )
       }
 
       // アクセス権確認済みなので実名を取得
@@ -148,6 +157,17 @@ export default function WriteReviewPage() {
     )
   }
 
+  if (loadError) {
+    return (
+      <div className="min-h-screen bg-stone-100 flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <span className="text-5xl">⚠️</span>
+        <p className="text-lg font-bold text-gray-700">読み込みに失敗しました</p>
+        <p className="text-sm text-gray-500">しばらく時間をおいてから再度お試しください。</p>
+        <Link href="/mypage" className="text-sm text-teal-600 hover:underline">マイページへ</Link>
+      </div>
+    )
+  }
+
   if (!salesperson) {
     return <div className="min-h-screen bg-stone-100 flex items-center justify-center text-gray-400">読み込み中...</div>
   }
@@ -162,7 +182,7 @@ export default function WriteReviewPage() {
       <main className="min-h-screen bg-stone-100">
         <header className="bg-gray-900 px-6 py-4">
           <div className="max-w-5xl mx-auto">
-            <Link href="/" className="text-2xl font-black text-white tracking-tight">ERABERU</Link>
+            <Link href="/" className="text-base font-black text-white tracking-tight">いえづくりのヒト推し</Link>
           </div>
         </header>
         <div className="flex flex-col items-center justify-center min-h-[80vh] gap-6 px-6">
@@ -187,7 +207,7 @@ export default function WriteReviewPage() {
       <main className="min-h-screen bg-stone-100">
         <header className="bg-gray-900 px-6 py-4">
           <div className="max-w-5xl mx-auto">
-            <Link href="/" className="text-2xl font-black text-white tracking-tight">ERABERU</Link>
+            <Link href="/" className="text-base font-black text-white tracking-tight">いえづくりのヒト推し</Link>
           </div>
         </header>
         <div className="flex flex-col items-center justify-center min-h-[80vh] gap-4 px-6 text-center">
@@ -209,7 +229,7 @@ export default function WriteReviewPage() {
     <main className="min-h-screen bg-stone-100">
       <header className="bg-gray-900 px-6 py-4">
         <div className="max-w-5xl mx-auto">
-          <Link href="/" className="text-2xl font-black text-white tracking-tight">ERABERU</Link>
+          <Link href="/" className="text-base font-black text-white tracking-tight">いえづくりのヒト推し</Link>
         </div>
       </header>
 

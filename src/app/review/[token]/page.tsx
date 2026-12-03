@@ -215,7 +215,7 @@ export default function AnonymousReviewPage() {
 
         <div className="w-full max-w-sm bg-white rounded-2xl border border-stone-200 p-6 space-y-4">
           <div>
-            <p className="text-sm font-bold text-gray-700 mb-1">ERABERUに会員登録する</p>
+            <p className="text-sm font-bold text-gray-700 mb-1">いえづくりのヒト推しに会員登録する</p>
             <p className="text-xs text-gray-400 leading-relaxed">
               住宅営業マンを口コミで選べるサービスです。登録・利用は無料です。
             </p>

@@ -224,8 +224,8 @@ function AiSearchModal({ onClose, onSearchComplete, agents }: {
 }
 
 // ─── 詳細パネル（PC右カラム） ────────────────────────────────────────
-function DetailPanel({ agent, unlockedData, reviews, reviewsLoading, onViewContact }: {
-  agent: any; unlockedData: any | null; reviews: any[]; reviewsLoading: boolean; onViewContact: (agentId: string) => void
+function DetailPanel({ agent, unlockedData, signedImageUrl, onSignedUrlError, reviews, reviewStats, reviewsLoading, onViewContact }: {
+  agent: any; unlockedData: any | null; signedImageUrl: string | null; onSignedUrlError: () => void; reviews: any[]; reviewStats: { total: number; visible: number; rate: number | null; avg_rating: number | null } | null; reviewsLoading: boolean; onViewContact: (agentId: string) => void
 }) {
   const ai = (agent.ai_summary ?? null) as AISummary | null
   const salesStyles = (agent.sales_styles ?? {}) as Record<string, number>
@@ -246,10 +246,20 @@ function DetailPanel({ agent, unlockedData, reviews, reviewsLoading, onViewConta
       <div className="bg-white rounded-2xl border border-stone-200 p-6">
         <div className="flex items-start gap-4">
           <div className="w-20 h-20 rounded-full overflow-hidden bg-stone-100 flex items-center justify-center shrink-0">
-            {unlockedData && agent.profile_image_url ? <img src={agent.profile_image_url} alt="" className="w-full h-full object-cover" /> : <span className="text-4xl">👤</span>}
+            {signedImageUrl ? <img src={signedImageUrl} alt="" className="w-full h-full object-cover" onError={onSignedUrlError} /> : <span className="text-4xl">👤</span>}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-xs text-gray-400 mb-0.5">{agent.company_name}</p>
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 mb-0.5">
+              <p className="text-xs text-gray-400">{agent.company_name}</p>
+              {agent.is_verified && (
+                <span
+                  className="text-xs bg-blue-50 text-blue-500 px-1.5 py-0.5 rounded-full shrink-0 cursor-help"
+                  title="確認済みの会社メールアドレスのドメインが、選択された会社の登録ドメインと一致しています。本人性・現在の在籍・権限・営業品質をいえづくりのヒト推しが保証するものではありません。"
+                >
+                  ✓ 会社ドメイン一致
+                </span>
+              )}
+            </div>
             <p className="text-xl font-bold text-gray-800">{displayName}</p>
             {agent.area_prefecture && <p className="text-sm text-gray-500 mt-1">📍 {agent.area_prefecture}</p>}
             {(agent.available_prefectures ?? []).length > 0 && (
@@ -318,37 +328,55 @@ function DetailPanel({ agent, unlockedData, reviews, reviewsLoading, onViewConta
       <div className="bg-white rounded-2xl border border-stone-200 p-5">
         <div className="flex items-baseline gap-3 mb-4">
           <p className="text-sm font-bold text-gray-700">口コミ・お客様の声</p>
-          {!reviewsLoading && reviews.length > 0 && <span className="text-xs text-gray-400">{reviews.length}件</span>}
+          {!reviewsLoading && reviewStats && reviewStats.total > 0 && <span className="text-xs text-gray-400">{reviewStats.visible}件</span>}
           {mostRecentDate && <span className="text-xs text-gray-400 ml-auto">直近：{mostRecentDate}</span>}
         </div>
         {reviewsLoading ? (
           <p className="text-sm text-gray-400">読み込み中...</p>
-        ) : reviews.length === 0 ? (
+        ) : !reviewStats || reviewStats.total === 0 ? (
           <p className="text-sm text-gray-400">まだ口コミはありません</p>
         ) : (
           <>
-            {reviewKeywords.length > 0 && (
-              <div className="mb-4">
-                <p className="text-xs text-gray-400 mb-2">口コミで多い声</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {reviewKeywords.map((k, i) => (
-                    <span key={i} className="text-xs bg-stone-100 text-gray-600 px-2.5 py-1 rounded-full">· {k}</span>
-                  ))}
-                </div>
+            {reviewStats.avg_rating !== null && (
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-amber-400 text-sm">{'★'.repeat(Math.round(reviewStats.avg_rating))}{'☆'.repeat(5 - Math.round(reviewStats.avg_rating))}</span>
+                <span className="text-sm font-semibold text-gray-700">{reviewStats.avg_rating} / 5.0</span>
               </div>
             )}
-            <div className="space-y-3">
-              {reviews.slice(0, 3).map((r) => (
-                <div key={r.id} className="bg-stone-50 rounded-xl p-4 border border-stone-100">
-                  {r.phase && PHASE_LABELS[r.phase] && (
-                    <span className="inline-block text-xs text-stone-500 border border-stone-200 bg-white px-2 py-0.5 rounded-full mb-2">
-                      {PHASE_LABELS[r.phase]}
-                    </span>
-                  )}
-                  <p className="text-sm text-gray-700 leading-relaxed line-clamp-3">「{r.content}」</p>
+            {reviewStats.rate !== null && (
+              <div className="flex items-center gap-2 mb-3">
+                <div className="flex-1 bg-stone-200 rounded-full h-1.5">
+                  <div className="bg-green-400 h-1.5 rounded-full" style={{ width: `${reviewStats.rate}%` }} />
                 </div>
-              ))}
-            </div>
+                <span className="text-xs text-gray-500">公開率 {reviewStats.rate}%</span>
+              </div>
+            )}
+            {reviews.length > 0 && (
+              <>
+                {reviewKeywords.length > 0 && (
+                  <div className="mb-4">
+                    <p className="text-xs text-gray-400 mb-2">口コミで多い声</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {reviewKeywords.map((k, i) => (
+                        <span key={i} className="text-xs bg-stone-100 text-gray-600 px-2.5 py-1 rounded-full">· {k}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="space-y-3">
+                  {reviews.slice(0, 3).map((r) => (
+                    <div key={r.id} className="bg-stone-50 rounded-xl p-4 border border-stone-100">
+                      {r.phase && PHASE_LABELS[r.phase] && (
+                        <span className="inline-block text-xs text-stone-500 border border-stone-200 bg-white px-2 py-0.5 rounded-full mb-2">
+                          {PHASE_LABELS[r.phase]}
+                        </span>
+                      )}
+                      <p className="text-sm text-gray-700 leading-relaxed line-clamp-3">「{r.content}」</p>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
           </>
         )}
       </div>
@@ -409,12 +437,14 @@ function SearchContent() {
   const [isLoggedIn, setIsLoggedIn] = useState(false)
   const [agents, setAgents] = useState<any[]>([])
   const [unlockedMap, setUnlockedMap] = useState<Record<string, any>>({})
+  const [signedUrlMap, setSignedUrlMap] = useState<Record<string, string>>({})
   const [keyword, setKeyword] = useState('')
   const [filterPrefecture, setFilterPrefecture] = useState('')
   const [filterSpecialty, setFilterSpecialty] = useState('')
   const [filterQualification, setFilterQualification] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('id'))
   const [selectedReviews, setSelectedReviews] = useState<any[]>([])
+  const [selectedReviewStats, setSelectedReviewStats] = useState<{ total: number; visible: number; rate: number | null; avg_rating: number | null } | null>(null)
   const [reviewsLoading, setReviewsLoading] = useState(false)
   const [showAiModal, setShowAiModal] = useState(false)
   const [showLoginGate, setShowLoginGate] = useState(false)
@@ -430,6 +460,9 @@ function SearchContent() {
   // 口コミ促進バナーを閉じたか
   const [bannerDismissed, setBannerDismissed] = useState(false)
 
+  // fetchReviewsForAgent のリクエスト連番（古いfetchの結果を破棄するため）
+  const latestReviewRequestIdRef = useRef<number>(0)
+
   // スタイルフィルター名
   const activeStyleLabel = styleParam ? (QUADRANT_LABEL[STYLE_QUADRANT[styleParam] ?? ''] ?? null) : null
 
@@ -443,17 +476,25 @@ function SearchContent() {
   }
 
   const fetchReviewsForAgent = useCallback(async (agentId: string) => {
+    const requestId = ++latestReviewRequestIdRef.current
     setReviewsLoading(true)
     setSelectedReviews([])
+    setSelectedReviewStats(null)
     const supabase = createClient()
-    const { data } = await supabase
-      .from('anonymous_reviews')
-      .select('id, content, phase, created_at')
-      .eq('salesperson_id', agentId)
-      .eq('status', 'visible')
-      .order('created_at', { ascending: false })
-      .limit(6)
-    setSelectedReviews(data ?? [])
+    const [reviewsRes, statsRes] = await Promise.all([
+      supabase
+        .from('anonymous_reviews')
+        .select('id, content, phase, created_at')
+        .eq('salesperson_id', agentId)
+        .eq('status', 'visible')
+        .order('created_at', { ascending: false })
+        .limit(6),
+      supabase.rpc('get_salesperson_review_stats', { p_salesperson_id: agentId }),
+    ])
+    // このリクエスト以降に新しいリクエストが発行されていた場合は結果を破棄する
+    if (latestReviewRequestIdRef.current !== requestId) return
+    setSelectedReviews(reviewsRes.data ?? [])
+    setSelectedReviewStats(statsRes.data ?? null)
     setReviewsLoading(false)
   }, [])
 
@@ -519,7 +560,7 @@ function SearchContent() {
 
         const [{ data: unlocked, error: unlockedError }, { data: myReviews }, { data: myOffers }] = await Promise.all([
           supabase.rpc('get_my_unlocked_salesperson_profiles'),
-          supabase.from('anonymous_reviews').select('salesperson_id').eq('user_id', user.id).neq('status', 'superseded'),
+          supabase.rpc('get_my_reviews'),
           supabase.from('offers').select('salesperson_id').eq('buyer_id', user.id),
         ])
         if (cancelled) return
@@ -528,9 +569,28 @@ function SearchContent() {
           const map: Record<string, any> = {}
           unlocked.forEach((u: any) => { map[u.id] = u })
           setUnlockedMap(map)
+          const pathToAgentId: Record<string, string> = {}
+          const paths: string[] = []
+          for (const u of unlocked) {
+            if (u.profile_image_url) {
+              pathToAgentId[u.profile_image_url] = u.id
+              paths.push(u.profile_image_url)
+            }
+          }
+          if (paths.length > 0 && !cancelled) {
+            const { data: signedList } = await supabase.storage
+              .from('profile-images').createSignedUrls(paths, 300)
+            const newMap: Record<string, string> = {}
+            paths.forEach((path, idx) => {
+              const item = signedList?.[idx]
+              const agentId = pathToAgentId[path]
+              if (agentId && item?.signedUrl) newMap[agentId] = item.signedUrl
+            })
+            if (!cancelled) setSignedUrlMap(newMap)
+          }
         }
-        const reviewedIds = new Set((myReviews ?? []).map((r: any) => r.salesperson_id as string))
-        const offeredIds = new Set((myOffers ?? []).map((o: any) => o.salesperson_id as string))
+        const reviewedIds = new Set<string>(((myReviews ?? []) as any[]).map((r: any) => r.salesperson_id as string))
+        const offeredIds = new Set<string>((myOffers ?? []).map((o: any) => o.salesperson_id as string))
         setContactedIds(new Set([...reviewedIds, ...offeredIds]))
         setPendingReviewCount([...offeredIds].filter((id) => !reviewedIds.has(id)).length)
       } catch {
@@ -542,6 +602,29 @@ function SearchContent() {
     return () => { cancelled = true }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retryCount])
+
+  // ログアウト・セッション期限切れ時にユーザー固有データを即時消去する
+  useEffect(() => {
+    const supabase = createClient()
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        // ユーザー固有の表示データを即時クリア
+        setIsLoggedIn(false)
+        setUnlockedMap({})
+        setSignedUrlMap({})
+        setContactedIds(new Set())
+        setPendingReviewCount(0)
+        setSelectedReviews([])
+        setSelectedReviewStats(null)
+        // latestReviewRequestIdRef をインクリメントし、進行中の口コミ fetch 結果を破棄する
+        latestReviewRequestIdRef.current++
+        // retryCount をインクリメントして進行中の load() を cancelled にする
+        // （SIGNED_OUT 後も load() が unlockedMap 等を上書きするのを防ぐ）
+        setRetryCount((c) => c + 1)
+      }
+    })
+    return () => subscription.unsubscribe()
+  }, [])
 
   // ?ai=1 で自動的にAIモーダルを開く
   useEffect(() => {
@@ -826,7 +909,7 @@ function SearchContent() {
                   }`}>
                   <div className="flex items-start gap-3">
                     <div className="w-12 h-12 rounded-full overflow-hidden bg-stone-100 flex items-center justify-center shrink-0">
-                      {unlocked && agent.profile_image_url ? <img src={agent.profile_image_url} alt="" className="w-full h-full object-cover" /> : <span className="text-xl">👤</span>}
+                      {signedUrlMap[agent.id] ? <img src={signedUrlMap[agent.id]} alt="" className="w-full h-full object-cover" onError={() => { setSignedUrlMap(prev => { const next = { ...prev }; delete next[agent.id]; return next }); const p = unlockedMap[agent.id]?.profile_image_url; if (p) createClient().storage.from('profile-images').createSignedUrl(p, 300).then(({ data }) => { if (data?.signedUrl) setSignedUrlMap(prev => ({ ...prev, [agent.id]: data.signedUrl })) }) }} /> : <span className="text-xl">👤</span>}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 mb-0.5">
@@ -835,7 +918,7 @@ function SearchContent() {
                         {agent.is_verified && (
                           <span
                             className="text-xs bg-blue-50 text-blue-500 px-1.5 py-0.5 rounded-full shrink-0 cursor-help"
-                            title="登録メールのドメインが、選択された会社の登録ドメインと一致しています。本人性・現在の在籍・権限・営業品質をERABERUが保証するものではありません。"
+                            title="確認済みの会社メールアドレスのドメインが、選択された会社の登録ドメインと一致しています。本人性・現在の在籍・権限・営業品質をいえづくりのヒト推しが保証するものではありません。"
                           >
                             ✓ 会社ドメイン一致
                           </span>
@@ -880,8 +963,8 @@ function SearchContent() {
                 <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-sm border-b border-stone-100 px-4 py-2.5 flex items-center justify-between mb-3 rounded-t-2xl">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="w-8 h-8 rounded-full overflow-hidden bg-stone-100 flex items-center justify-center shrink-0">
-                      {unlockedMap[selectedAgent.id] && selectedAgent.profile_image_url
-                        ? <img src={selectedAgent.profile_image_url} alt="" className="w-full h-full object-cover" />
+                      {signedUrlMap[selectedAgent.id]
+                        ? <img src={signedUrlMap[selectedAgent.id]} alt="" className="w-full h-full object-cover" />
                         : <span className="text-sm">👤</span>}
                     </div>
                     <div className="min-w-0">
@@ -899,7 +982,16 @@ function SearchContent() {
                   <DetailPanel
                     agent={selectedAgent}
                     unlockedData={unlockedMap[selectedAgent.id] ?? null}
+                    signedImageUrl={signedUrlMap[selectedAgent.id] ?? null}
+                    onSignedUrlError={() => {
+                      setSignedUrlMap(prev => { const next = { ...prev }; delete next[selectedAgent.id]; return next })
+                      const path = unlockedMap[selectedAgent.id]?.profile_image_url
+                      if (!path) return
+                      createClient().storage.from('profile-images').createSignedUrl(path, 300)
+                        .then(({ data }) => { if (data?.signedUrl) setSignedUrlMap(prev => ({ ...prev, [selectedAgent.id]: data.signedUrl })) })
+                    }}
                     reviews={selectedReviews}
+                    reviewStats={selectedReviewStats}
                     reviewsLoading={reviewsLoading}
                     onViewContact={handleViewContact}
                   />
@@ -930,12 +1022,20 @@ function SearchContent() {
               <div key={agent.id} className="bg-white rounded-2xl border border-stone-200 p-5 hover:shadow-sm transition-shadow">
                 <div className="flex items-start gap-3 mb-3">
                   <div className="w-14 h-14 rounded-full overflow-hidden bg-stone-100 flex items-center justify-center shrink-0">
-                    {unlocked && agent.profile_image_url ? <img src={agent.profile_image_url} alt="" className="w-full h-full object-cover" /> : <span className="text-2xl">👤</span>}
+                    {signedUrlMap[agent.id] ? <img src={signedUrlMap[agent.id]} alt="" className="w-full h-full object-cover" onError={() => { setSignedUrlMap(prev => { const next = { ...prev }; delete next[agent.id]; return next }); const p = unlockedMap[agent.id]?.profile_image_url; if (p) createClient().storage.from('profile-images').createSignedUrl(p, 300).then(({ data }) => { if (data?.signedUrl) setSignedUrlMap(prev => ({ ...prev, [agent.id]: data.signedUrl })) }) }} /> : <span className="text-2xl">👤</span>}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">
                       <p className="text-xs text-gray-400 truncate flex-1">{agent.company_name}</p>
                       {isStyleMatch && <span className="text-xs bg-teal-100 text-teal-600 px-1.5 py-0.5 rounded-full font-medium shrink-0">相性◎</span>}
+                      {agent.is_verified && (
+                        <span
+                          className="text-xs bg-blue-50 text-blue-500 px-1.5 py-0.5 rounded-full shrink-0 cursor-help"
+                          title="確認済みの会社メールアドレスのドメインが、選択された会社の登録ドメインと一致しています。本人性・現在の在籍・権限・営業品質をいえづくりのヒト推しが保証するものではありません。"
+                        >
+                          ✓ 会社ドメイン一致
+                        </span>
+                      )}
                     </div>
                     <p className="text-base font-bold text-gray-800">
                       {unlocked ? (unlockedMap[agent.id]?.real_name ?? '---') : maskedName(agent.name_initials)}
@@ -1000,7 +1100,7 @@ function SearchContent() {
                   <div key={agent.id} className="bg-white rounded-xl border border-stone-200 px-4 py-3 flex items-center justify-between gap-3 opacity-70">
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-10 h-10 rounded-full overflow-hidden bg-stone-100 flex items-center justify-center shrink-0">
-                        {unlocked && agent.profile_image_url ? <img src={agent.profile_image_url} alt="" className="w-full h-full object-cover" /> : <span className="text-lg">👤</span>}
+                        {signedUrlMap[agent.id] ? <img src={signedUrlMap[agent.id]} alt="" className="w-full h-full object-cover" onError={() => { setSignedUrlMap(prev => { const next = { ...prev }; delete next[agent.id]; return next }); const p = unlockedMap[agent.id]?.profile_image_url; if (p) createClient().storage.from('profile-images').createSignedUrl(p, 300).then(({ data }) => { if (data?.signedUrl) setSignedUrlMap(prev => ({ ...prev, [agent.id]: data.signedUrl })) }) }} /> : <span className="text-lg">👤</span>}
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs text-gray-400 truncate">{agent.company_name}</p>

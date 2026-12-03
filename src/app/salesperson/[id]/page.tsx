@@ -4,6 +4,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
 import Header from '@/components/Header'
+import { maskedName } from '@/lib/kana'
 import type { User } from '@supabase/supabase-js'
 
 const OFFER_TIMINGS = ['3ヶ月以内', '半年以内', '1年以内', 'まだ未定'] as const
@@ -30,6 +31,7 @@ function SalespersonDetailContent() {
   const [agentLoadState, setAgentLoadState] = useState<'loading' | 'found' | 'notFound' | 'error'>('loading')
   const [reloadKey, setReloadKey] = useState(0)
   const [unlockedData, setUnlockedData] = useState<any>(null)
+  const [signedImageUrl, setSignedImageUrl] = useState<string | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState('')
@@ -54,6 +56,10 @@ function SalespersonDetailContent() {
   const [showConfirmModal, setShowConfirmModal] = useState(false)
   const [paymentPending, setPaymentPending] = useState(false)
   const [paymentTimeout, setPaymentTimeout] = useState(false)
+  // 有料開示なし・口コミ閲覧資格あり（get_salesperson_name_for_reviewer 成功時に設定）
+  const [reviewerName, setReviewerName] = useState<string | null>(null)
+  // 有料開示なし時に表示する自分の口コミ（get_my_reviews で取得）
+  const [myNonUnlockedReviews, setMyNonUnlockedReviews] = useState<{ id: string; phase: string; rating: number; content: string; status: string; created_at: string }[]>([])
 
   const PHASE_META: Record<string, { label: string; bg: string; border: string; text: string }> = {
     pre_contract:   { label: '契約前', bg: 'bg-teal-50',   border: 'border-teal-200',   text: 'text-teal-700' },
@@ -62,7 +68,7 @@ function SalespersonDetailContent() {
     after_handover: { label: '引渡後', bg: 'bg-green-50',  border: 'border-green-200',  text: 'text-green-700' },
   }
 
-  const fetchReviews = async (supabase: ReturnType<typeof createClient>, currentUserId: string) => {
+  const fetchReviews = async (supabase: ReturnType<typeof createClient>, currentUserId: string, isCancelled: () => boolean) => {
     // 自分の口コミのみ取得（RLS "users can view own reviews" で自分の行のみ返る）
     const { data: ownData } = await supabase
       .from('contract_reviews')
@@ -70,6 +76,7 @@ function SalespersonDetailContent() {
       .eq('salesperson_id', id)
       .eq('user_id', currentUserId)
       .maybeSingle()
+    if (isCancelled()) return
     setOwnReview(ownData ?? null)
 
     // 他人の承認済み口コミ（user_id は取得しない）
@@ -79,6 +86,7 @@ function SalespersonDetailContent() {
       .eq('salesperson_id', id)
       .eq('is_approved', true)
       .order('created_at', { ascending: false })
+    if (isCancelled()) return
     if (data) {
       setReviews(data.filter((r: any) => r.id !== ownData?.id))
     }
@@ -89,10 +97,32 @@ function SalespersonDetailContent() {
     // アンマウント/再実行後の setState とポーリング二重起動を防ぐキャンセルフラグ
     let cancelled = false
 
+    // 営業IDやユーザーが変わった際に古いデータが一瞬でも表示されないよう即座にリセット
+    setAgent(null)
+    setAgentLoadState('loading')
+    setUnlockedData(null)
+    setSignedImageUrl(null)
+    setReviewerName(null)
+    setMyNonUnlockedReviews([])
+    setOwnReview(null)
+    setReviews([])
+    setAllAnonReviews([])
+    setUserSubmittedPhases([])
+    setMyReviewIds(new Set())
+    setReviewStats(null)
+    setIsFavorited(false)
+    setPaymentPending(false)
+    setPaymentTimeout(false)
+
     // 開示済みデータの画面反映（初回開示済み・決済後ポーリング成功で共通）
     const applyUnlockedData = async (fullData: any, currentUserId: string) => {
       setUnlockedData(fullData)
-      await fetchReviews(supabase, currentUserId)
+      if (fullData.profile_image_url && !cancelled) {
+        const { data: signed } = await supabase.storage
+          .from('profile-images').createSignedUrl(fullData.profile_image_url, 300)
+        if (!cancelled) setSignedImageUrl(signed?.signedUrl ?? null)
+      }
+      await fetchReviews(supabase, currentUserId, () => cancelled)
       if (cancelled) return
 
       const [{ data: anonData }, { data: myPhaseData }] = await Promise.all([
@@ -227,6 +257,36 @@ function SalespersonDetailContent() {
             url.searchParams.delete('payment')
             window.history.replaceState({}, '', url.pathname + url.search + url.hash)
           }
+        } else {
+          // 有料開示なし: 実名取得と自分の口コミ取得を独立して実行
+          const [nameResult, myReviewsResult] = await Promise.allSettled([
+            supabase.rpc('get_salesperson_name_for_reviewer', { p_salesperson_id: id as string }),
+            supabase.rpc('get_my_reviews', { p_salesperson_id: id as string }),
+          ])
+          if (!cancelled) {
+            if (nameResult.status === 'fulfilled') {
+              if (nameResult.value.error) {
+                console.error('[salesperson detail] get_salesperson_name_for_reviewer error:', nameResult.value.error)
+                // error = 閲覧資格なし or DBエラー → reviewerName は null のまま
+              } else if (nameResult.value.data) {
+                setReviewerName(nameResult.value.data as string)
+                // data が null = 閲覧資格なし → reviewerName は null のまま
+              }
+            } else {
+              console.error('[salesperson detail] get_salesperson_name_for_reviewer rejected:', nameResult.reason)
+            }
+            if (myReviewsResult.status === 'fulfilled') {
+              if (myReviewsResult.value.error) {
+                console.error('[salesperson detail] get_my_reviews error:', myReviewsResult.value.error)
+                // error = DBエラー → myNonUnlockedReviews は [] のまま（データなしと区別できないが、ログで判別可能）
+              } else {
+                // data が [] の場合（投稿なし）も setMyNonUnlockedReviews([]) として表示しない
+                setMyNonUnlockedReviews((myReviewsResult.value.data ?? []) as { id: string; phase: string; rating: number; content: string; status: string; created_at: string }[])
+              }
+            } else {
+              console.error('[salesperson detail] get_my_reviews rejected:', myReviewsResult.reason)
+            }
+          }
         }
 
         const { data: fav } = await supabase
@@ -240,6 +300,17 @@ function SalespersonDetailContent() {
     load()
     return () => { cancelled = true }
   }, [id, reloadKey])
+
+  // ログイン・ログアウト時にデータをリセットして再読み込み
+  useEffect(() => {
+    const supabase = createClient()
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
+        setReloadKey((k) => k + 1)
+      }
+    })
+    return () => { subscription.unsubscribe() }
+  }, [])
 
   const handleRetryLoad = () => {
     setAgentLoadState('loading')
@@ -404,7 +475,7 @@ function SalespersonDetailContent() {
             </div>
 
             <div className="space-y-2 text-xs text-gray-500 leading-relaxed">
-              <p>ERABERUは、担当者選びと相談開始のための情報・機能を提供するサービスです。相談への返信、面談や商談の成立、契約、建築結果などを保証するものではありません。</p>
+              <p>いえづくりのヒト推しは、担当者選びと相談開始のための情報・機能を提供するサービスです。相談への返信、面談や商談の成立、契約、建築結果などを保証するものではありません。</p>
               <p className="text-amber-600">デジタルコンテンツおよび相談機能の利用開始後は、お客様都合による返金をお受けできません。</p>
               <div className="flex gap-3 pt-1">
                 <a href="/terms" className="text-gray-400 hover:text-gray-600 underline">利用規約</a>
@@ -450,18 +521,29 @@ function SalespersonDetailContent() {
           <div className="flex items-start justify-between mb-5">
             <div className="flex items-start gap-4">
               <div className="w-16 h-16 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center text-3xl shrink-0">
-                {unlockedData && agent.profile_image_url
-                  ? <img src={agent.profile_image_url} alt="" className="w-full h-full object-cover" />
+                {signedImageUrl
+                  ? <img
+                      src={signedImageUrl}
+                      alt=""
+                      className="w-full h-full object-cover"
+                      onError={() => {
+                        setSignedImageUrl(null)
+                        const path = unlockedData?.profile_image_url
+                        if (!path) return
+                        createClient().storage.from('profile-images').createSignedUrl(path, 300)
+                          .then(({ data }) => { if (data?.signedUrl) setSignedImageUrl(data.signedUrl) })
+                      }}
+                    />
                   : '👤'}
               </div>
               <div>
-                {unlockedData && (
-                  <p className="text-lg font-bold text-gray-800 leading-tight">
-                    {unlockedData.family_name && unlockedData.given_name
-                      ? `${unlockedData.family_name} ${unlockedData.given_name}`
-                      : unlockedData.real_name}
-                  </p>
-                )}
+                <p className="text-lg font-bold text-gray-800 leading-tight">
+                  {unlockedData
+                    ? (unlockedData.family_name && unlockedData.given_name
+                        ? `${unlockedData.family_name} ${unlockedData.given_name}`
+                        : unlockedData.real_name)
+                    : reviewerName ?? maskedName(agent.name_initials)}
+                </p>
                 <p className={`font-semibold ${unlockedData ? 'text-sm text-gray-500 mt-0.5' : 'text-gray-800 text-base'}`}>{agent.company_name}</p>
                 {agent.department && (
                   <p className="text-xs text-gray-400 mt-0.5">{agent.department}</p>
@@ -472,7 +554,7 @@ function SalespersonDetailContent() {
               {agent.is_verified && (
                 <span
                   className="text-sm bg-blue-50 text-blue-600 font-medium px-3 py-1 rounded-full cursor-help"
-                  title="登録メールのドメインが、選択された会社の登録ドメインと一致しています。本人性・現在の在籍・権限・営業品質をERABERUが保証するものではありません。"
+                  title="確認済みの会社メールアドレスのドメインが、選択された会社の登録ドメインと一致しています。本人性・現在の在籍・権限・営業品質をいえづくりのヒト推しが保証するものではありません。"
                 >
                   ✓ 会社ドメイン一致
                 </span>
@@ -722,7 +804,7 @@ function SalespersonDetailContent() {
             </div>
 
             <p className="text-xs text-gray-400 mb-4 leading-relaxed">
-              口コミは投稿者の体験に基づく主観的な情報を含みます。ERABERUは口コミの正確性・完全性・最新性・担当者の対応品質を保証するものではありません。
+              口コミは投稿者の体験に基づく主観的な情報を含みます。いえづくりのヒト推しは口コミの正確性・完全性・最新性・担当者の対応品質を保証するものではありません。
             </p>
 
             {(() => {
@@ -862,6 +944,43 @@ function SalespersonDetailContent() {
             </div>
           </div>
 
+          {myNonUnlockedReviews.length > 0 && (
+            <div className="bg-stone-50 rounded-2xl shadow-sm border border-stone-200 p-6">
+              <p className="text-sm font-bold text-gray-700 mb-4">あなたの口コミ</p>
+              <div className="space-y-3">
+                {myNonUnlockedReviews.map((r) => {
+                  const meta = PHASE_META[r.phase] ?? PHASE_META['pre_contract']
+                  return (
+                    <div key={r.id} className={`rounded-xl border p-4 ${meta.bg} ${meta.border}`}>
+                      <div className="flex items-center gap-2 mb-2 flex-wrap">
+                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full bg-white border ${meta.border} ${meta.text}`}>
+                          {meta.label}
+                        </span>
+                        <span className="text-xs bg-orange-50 text-orange-500 border border-orange-200 px-2 py-0.5 rounded-full">あなたの口コミ</span>
+                        <span className={`text-xs px-2 py-0.5 rounded-full ${
+                          r.status === 'visible' ? 'bg-green-100 text-green-600' :
+                          r.status === 'hidden' ? 'bg-stone-100 text-stone-500' :
+                          'bg-amber-100 text-amber-600'
+                        }`}>
+                          {r.status === 'visible' ? '公開中' : r.status === 'hidden' ? '非表示' : '確認待ち'}
+                        </span>
+                        {r.rating && (
+                          <span className="text-xs text-amber-500 ml-auto">
+                            {'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-gray-700 leading-relaxed">{r.content}</p>
+                      <p className="text-xs text-gray-400 mt-1.5">
+                        {new Date(r.created_at).toLocaleDateString('ja-JP')}
+                      </p>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           </>
         )}
 
@@ -887,7 +1006,11 @@ function SalespersonDetailContent() {
             ) : UNLOCK_PAUSED ? (
               <>
             <p className="text-gray-800 font-bold text-base mb-1">詳細プロフィールの開示</p>
-            <p className="text-gray-500 text-sm mb-1">氏名・詳細プロフィール・公開中の口コミ全文は、有料開示（1,000円・税込）で閲覧できる仕組みを予定しています。</p>
+            <p className="text-gray-500 text-sm mb-1">
+              {reviewerName
+                ? '詳細プロフィール・他のお客様の口コミ全文は、有料開示（1,000円・税込）で閲覧できる仕組みを予定しています。'
+                : '氏名・詳細プロフィール・公開中の口コミ全文は、有料開示（1,000円・税込）で閲覧できる仕組みを予定しています。'}
+            </p>
             <p className="text-gray-400 text-xs">プロフィール開示機能は現在準備中です。</p>
               </>
             ) : (

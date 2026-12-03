@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 export const metadata: Metadata = {
-  title: 'ERABERU 利用規約',
+  title: 'いえづくりのヒト推し 利用規約',
 }
 
 export default function TermsPage() {
@@ -13,9 +13,9 @@ export default function TermsPage() {
       </header>
 
       <main className="max-w-3xl mx-auto px-6 py-12">
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">ERABERU 利用規約</h1>
+        <h1 className="text-2xl font-bold text-gray-900 mb-2">いえづくりのヒト推し 利用規約</h1>
         <p className="text-sm text-gray-600 mb-8 leading-relaxed">
-          本利用規約（以下「本規約」といいます。）は、ERABERU運営者（以下「当運営者」といいます。）が提供する住宅営業担当者の情報掲載・検索・口コミ投稿・マッチングサービス「ERABERU」（以下「本サービス」といいます。）の利用条件を定めるものです。
+          本利用規約（以下「本規約」といいます。）は、いえづくりのヒト推し運営者（以下「当運営者」といいます。）が提供する住宅営業担当者の情報掲載・検索・口コミ投稿・マッチングサービス「いえづくりのヒト推し」（以下「本サービス」といいます。）の利用条件を定めるものです。
           <br /><br />
           本サービスを利用する方は、本規約に同意したものとみなします。
         </p>
@@ -257,6 +257,7 @@ export default function TermsPage() {
         <div className="mt-12 pt-6 border-t border-gray-200 text-sm text-gray-500 space-y-1">
           <p>制定日：2026年●月●日</p>
           <p>運営者：●●●●</p>
+          <p>お問い合わせ先：ie.hitooshi@gmail.com</p>
           <div className="mt-4 flex gap-4 text-xs">
             <Link href="/commercial-transactions" className="text-teal-600 hover:underline">特定商取引法に基づく表記</Link>
             <Link href="/privacy" className="text-teal-600 hover:underline">プライバシーポリシー</Link>

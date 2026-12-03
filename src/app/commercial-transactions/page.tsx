@@ -2,14 +2,14 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 export const metadata: Metadata = {
-  title: '特定商取引法に基づく表記 | ERABERU',
+  title: '特定商取引法に基づく表記 | いえづくりのヒト推し',
 }
 
 const rows: { label: string; value: React.ReactNode }[] = [
   { label: '販売事業者', value: '●●●●' },
   { label: '運営責任者', value: '●●●●' },
   { label: '所在地', value: '●●●●（正式公開前に記載）' },
-  { label: '連絡先', value: '●●●●（正式公開前に記載）' },
+  { label: '連絡先', value: 'ie.hitooshi@gmail.com' },
   {
     label: 'サービス内容',
     value: '営業会員の詳細プロフィール、口コミ、評価その他当運営者が指定する情報の閲覧',

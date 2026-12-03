@@ -1,11 +1,29 @@
 import { createServerClient } from '@supabase/ssr'
+import { createClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
 import { generateSalesIntro, type SalesIntroInput, type SalesIntroReview } from '@/lib/ai/salesIntro'
 
 const ADMIN_EMAILS = ['reimagining.home.lab@gmail.com', '1989yo55@gmail.com']
+// 【一時停止】実営業テスト期間中はAI紹介文の管理者生成/再生成を停止する。再開時は false に戻す
+const AI_INTRO_PAUSED = true
+
+function getServiceClient() {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!serviceKey) {
+    console.error('[ai/sales-intro] SUPABASE_SERVICE_ROLE_KEY is not set')
+    return null
+  }
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
+    auth: { persistSession: false },
+  })
+}
 
 export async function POST(request: NextRequest) {
+  if (AI_INTRO_PAUSED) {
+    return NextResponse.json({ error: 'AI紹介文の生成は現在停止中です' }, { status: 503 })
+  }
+
   if (!process.env.OPENAI_API_KEY) {
     return NextResponse.json({ error: 'OPENAI_API_KEY が設定されていません' }, { status: 500 })
   }
@@ -38,6 +56,11 @@ export async function POST(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user || !ADMIN_EMAILS.includes(user.email ?? '')) {
     return NextResponse.json({ error: '権限がありません' }, { status: 403 })
+  }
+
+  const admin = getServiceClient()
+  if (!admin) {
+    return NextResponse.json({ error: 'サーバー設定エラー' }, { status: 500 })
   }
 
   // プロフィールと承認済み口コミを並行取得
@@ -104,7 +127,7 @@ export async function POST(request: NextRequest) {
     Object.keys(salesStyles).length > 0
 
   if (!hasEnoughData) {
-    await supabase
+    await admin
       .from('salesperson_profiles')
       .update({ ai_summary: null })
       .eq('id', salespersonId)
@@ -131,7 +154,7 @@ export async function POST(request: NextRequest) {
   try {
     const result = await generateSalesIntro(input)
 
-    await supabase
+    await admin
       .from('salesperson_profiles')
       .update({ ai_summary: result })
       .eq('id', salespersonId)

@@ -73,10 +73,23 @@ export async function POST(req: NextRequest) {
     if (authError || !user?.email) {
       return NextResponse.json({ error: 'メール認証が確認できませんでした。もう一度最初からお試しください。' }, { status: 401 })
     }
+    // メールアドレス確認済みのユーザーのみ投稿を受け付ける（投稿ごとの OTP は求めない）
+    if (!user.email_confirmed_at) {
+      return NextResponse.json({ error: 'メール認証が確認できませんでした。もう一度最初からお試しください。' }, { status: 401 })
+    }
+
+    // submit_email_verified_review は service_role 専用（anon / authenticated の EXECUTE は剥奪）。
+    // 口コミ登録後に同意記録だけ失敗しないよう、RPC 呼び出し前に利用可否を確認する。
+    const serviceClient = getServiceClient()
+    if (!serviceClient) {
+      // service role キー未設定はサーバー設定エラーとして口コミ投稿全体を失敗扱い
+      return NextResponse.json({ error: '投稿に失敗しました' }, { status: 500 })
+    }
 
     const emailHash = await generatePepperedHash(user.email, pepper)
 
-    const { data, error } = await supabase.rpc('submit_email_verified_review', {
+    // 投稿者（p_user_id）とメールハッシュは、上記のサーバー側トークン検証とペッパーで確定した値のみを渡す
+    const { data, error } = await serviceClient.rpc('submit_email_verified_review', {
       p_token: token,
       p_rating: rating,
       p_content: content.trim(),
@@ -91,8 +104,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'このQRコードは無効または期限切れです' }, { status: 404 })
     }
 
-    // RPC の戻り値から review_id を取得（返さない場合は null）
-    const reviewId: string | null = (typeof data?.review_id === 'string' && data.review_id) ? data.review_id : null
+    // RPC の戻り値 { success: true, reviewId: <uuid> } から口コミIDを取得（返さない場合は null）
+    const reviewId: string | null = (typeof data?.reviewId === 'string' && data.reviewId) ? data.reviewId : null
 
     // IP は x-forwarded-for の先頭のみ取り出し、inet として不正な場合は null
     const rawIp = req.headers.get('x-forwarded-for')?.split(',')[0]
@@ -100,12 +113,6 @@ export async function POST(req: NextRequest) {
       ?? null
     const ipAddress = sanitizeIp(rawIp)
     const userAgent = req.headers.get('user-agent') ?? null
-
-    const serviceClient = getServiceClient()
-    if (!serviceClient) {
-      // service role キー未設定はサーバー設定エラーとして口コミ投稿全体を失敗扱い
-      return NextResponse.json({ error: '投稿に失敗しました' }, { status: 500 })
-    }
 
     const { error: consentError } = await serviceClient.from('review_consents').insert({
       review_id: reviewId,

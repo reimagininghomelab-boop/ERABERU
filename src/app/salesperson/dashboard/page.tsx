@@ -10,6 +10,10 @@ import { normalizeKana, validateKanaPair } from '@/lib/kana'
 import Cropper from 'react-easy-crop'
 import type { Area } from 'react-easy-crop'
 
+// 【一時停止】実営業テスト期間中はAI紹介文の自動更新を停止する。再開時は false に戻す
+// API 側（/api/ai/generate-own-intro）でも同様に停止している
+const AI_INTRO_PAUSED = true
+
 type Tab = 'reviews' | 'settings' | 'preview' | 'offers'
 
 const PHASE_META = [
@@ -54,6 +58,8 @@ export default function SalespersonDashboard() {
   const [offersList, setOffersList] = useState<any[]>([])
 
   const [visibilityUpdating, setVisibilityUpdating] = useState(false)
+  const [companyEmailSending, setCompanyEmailSending] = useState(false)
+  const [companyEmailMessage, setCompanyEmailMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
   // settings form state
   const [form, setForm] = useState<any>({})
@@ -72,6 +78,7 @@ export default function SalespersonDashboard() {
   // image upload & crop
   const [imageUploading, setImageUploading] = useState(false)
   const [imageUrl, setImageUrl] = useState<string | null>(null)
+  const [imagePath, setImagePath] = useState<string | null>(null)
   const [cropSrc, setCropSrc] = useState<string | null>(null)
   const [crop, setCrop] = useState({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
@@ -99,7 +106,15 @@ export default function SalespersonDashboard() {
       if (!own) { router.replace('/'); return }
 
       setProfile(own)
-      setImageUrl(own.profile_image_url ?? null)
+      const ownPath = own.profile_image_url ?? null
+      setImagePath(ownPath)
+      if (ownPath) {
+        const { data: signed } = await supabase.storage
+          .from('profile-images').createSignedUrl(ownPath, 300)
+        setImageUrl(signed?.signedUrl ?? null)
+      } else {
+        setImageUrl(null)
+      }
       setQrToken(own.qr_token ?? '')
       const coreCity = own.core_city ?? ''
       setForm({
@@ -171,6 +186,22 @@ export default function SalespersonDashboard() {
     setQrReissuing(false)
   }
 
+  const handleResendCompanyEmail = async () => {
+    if (companyEmailSending) return
+    setCompanyEmailSending(true)
+    setCompanyEmailMessage(null)
+    try {
+      const res = await fetch('/api/salesperson/company-email/send', { method: 'POST' })
+      const data = await res.json() as { ok?: boolean; error?: string }
+      setCompanyEmailMessage(res.ok && data.ok
+        ? { ok: true, text: '確認メールを送りました。メール内のリンクを開き、ボタンを押すと確認が完了します（有効期限24時間）。' }
+        : { ok: false, text: data.error ?? '確認メールを送信できませんでした。' })
+    } catch {
+      setCompanyEmailMessage({ ok: false, text: '通信に失敗しました。時間をおいて再度お試しください。' })
+    }
+    setCompanyEmailSending(false)
+  }
+
   const handleCopyQrUrl = async () => {
     await navigator.clipboard.writeText(`${window.location.origin}/review/${qrToken}`)
     setQrCopied(true)
@@ -240,9 +271,10 @@ export default function SalespersonDashboard() {
       .upload(path, blob, { upsert: true, contentType: 'image/jpeg' })
     if (error) { setImageUploading(false); return }
 
-    const { data: { publicUrl } } = supabase.storage.from('profile-images').getPublicUrl(path)
-    await supabase.from('salesperson_profiles').update({ profile_image_url: publicUrl }).eq('id', profile.id)
-    setImageUrl(publicUrl)
+    await supabase.from('salesperson_profiles').update({ profile_image_url: path }).eq('id', profile.id)
+    setImagePath(path)
+    const { data: signed } = await supabase.storage.from('profile-images').createSignedUrl(path, 300)
+    setImageUrl(signed?.signedUrl ?? null)
     setImageUploading(false)
   }
 
@@ -317,15 +349,17 @@ export default function SalespersonDashboard() {
       setSaveMsg('保存しました')
       setTimeout(() => setSaveMsg((m) => (m === '保存しました' ? '' : m)), 3000)
     }
-    setAiMsg('AI紹介文を更新中...')
-    fetch('/api/ai/generate-own-intro', { method: 'POST' })
-      .then(async (res) => {
-        const json = await res.json()
-        if (!res.ok) setAiMsg(`AI生成エラー: ${json.error ?? res.status}`)
-        else setAiMsg('AI紹介文を更新しました')
-        setTimeout(() => setAiMsg(''), 5000)
-      })
-      .catch((e) => { setAiMsg(`AI生成エラー: ${e.message}`); setTimeout(() => setAiMsg(''), 5000) })
+    if (!AI_INTRO_PAUSED) {
+      setAiMsg('AI紹介文を更新中...')
+      fetch('/api/ai/generate-own-intro', { method: 'POST' })
+        .then(async (res) => {
+          const json = await res.json()
+          if (!res.ok) setAiMsg(`AI生成エラー: ${json.error ?? res.status}`)
+          else setAiMsg('AI紹介文を更新しました')
+          setTimeout(() => setAiMsg(''), 5000)
+        })
+        .catch((e) => { setAiMsg(`AI生成エラー: ${e.message}`); setTimeout(() => setAiMsg(''), 5000) })
+    }
   }
 
   const toggleTag = (field: 'specialty_styles' | 'qualifications' | 'available_prefectures', value: string) => {
@@ -361,6 +395,12 @@ export default function SalespersonDashboard() {
   const kanaKey = `${(form.family_name ?? '').trim()}|${(form.given_name ?? '').trim()}|${normalizeKana(form.family_name_kana ?? '')}|${normalizeKana(form.given_name_kana ?? '')}`
   const kanaConfirmed = kanaConfirmedKey === kanaKey
 
+  // 会社メールの確認状態（migration 適用前は列が無い）
+  const hasCompanyEmailColumn = 'company_email_verified_at' in profile
+  const companyEmailVerified = !!profile.company_email_verified_at
+  // 施主向けページは公開VIEW（status='active' AND is_visible=true）に含まれる場合だけ表示できる
+  const canPreview = profile.status === 'active' && profile.is_visible === true
+
   const displayName = profile.family_name && profile.given_name
     ? `${profile.family_name} ${profile.given_name}`
     : profile.real_name
@@ -376,21 +416,47 @@ export default function SalespersonDashboard() {
 
       <div className="max-w-2xl mx-auto px-6 py-8 space-y-4">
 
-        {/* ステータスバナー */}
-        {profile.status === 'pending' && (
+        {/* ステータスバナー（会社メールの確認状態は company_email_verified_at で判定する。is_verified はドメイン一致のみを表す） */}
+        {profile.status === 'pending' && !hasCompanyEmailColumn && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4">
-            <p className="text-sm font-semibold text-amber-700">審査中</p>
-            <p className="text-xs text-amber-600 mt-0.5">プロフィールは管理者の承認後に公開されます</p>
+            <p className="text-sm font-semibold text-amber-700">運営の確認待ちです</p>
+            <p className="text-xs text-amber-600 mt-0.5">プロフィールは運営の確認後に公開されます</p>
+          </div>
+        )}
+        {profile.status === 'pending' && hasCompanyEmailColumn && !companyEmailVerified && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4">
+            <p className="text-sm font-semibold text-amber-700">会社メールアドレスの確認が必要です</p>
+            {profile.application_email ? (
+              <p className="text-xs text-amber-700 mt-0.5 leading-relaxed">
+                下記の会社メールアドレスに届いた確認メールのリンクを開き、ボタンを押してください。
+                所属会社の登録ドメインと一致すれば自動で公開され、一致しない場合や「その他の会社」の場合は運営の確認後に公開されます。
+                メールが見つからない場合は「確認メールを再送する」から再送できます。
+              </p>
+            ) : (
+              <p className="text-xs text-amber-700 mt-0.5 leading-relaxed">
+                会社メールアドレスが登録されていません。<Link href="/salesperson/register" className="underline">登録画面</Link>から会社メールアドレスを入力してください。
+              </p>
+            )}
+          </div>
+        )}
+        {profile.status === 'pending' && hasCompanyEmailColumn && companyEmailVerified && (
+          <div className="bg-blue-50 border border-blue-200 rounded-2xl px-5 py-4">
+            <p className="text-sm font-semibold text-blue-700">運営の確認待ちです</p>
+            <p className="text-xs text-blue-700 mt-0.5 leading-relaxed">
+              会社メールアドレスの確認は完了しています。所属会社の登録ドメインとの一致を確認できなかったため、運営が所属を確認してから公開します。
+            </p>
           </div>
         )}
         {profile.status === 'suspended' && (
           <div className="bg-gray-100 border border-gray-300 rounded-2xl px-5 py-4">
             <p className="text-sm font-semibold text-gray-600">一時停止中</p>
+            <p className="text-xs text-gray-500 mt-0.5">現在プロフィールは公開されていません。詳しくは運営までお問い合わせください。</p>
           </div>
         )}
         {profile.status === 'rejected' && (
           <div className="bg-red-50 border border-red-200 rounded-2xl px-5 py-4">
             <p className="text-sm font-semibold text-red-600">審査否認</p>
+            <p className="text-xs text-red-500 mt-0.5">登録は承認されませんでした。詳しくは運営までお問い合わせください。</p>
           </div>
         )}
         {profile.status === 'admin_hidden' && (
@@ -403,22 +469,54 @@ export default function SalespersonDashboard() {
           </div>
         )}
 
+        {/* 会社メールの確認（migration 適用前は列が無いため表示しない）。pending の案内は上のバナーで行う */}
+        {hasCompanyEmailColumn && (
+          <div className="bg-white rounded-2xl border border-stone-200 px-5 py-4">
+            <p className="text-xs text-gray-400 mb-0.5">会社メールアドレス</p>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <p className="text-sm font-medium text-gray-700 break-all">{profile.application_email ?? '未登録'}</p>
+              {companyEmailVerified
+                ? <span className="text-xs bg-green-100 text-green-700 font-medium px-3 py-1 rounded-full">確認済み</span>
+                : <span className="text-xs bg-amber-100 text-amber-700 font-medium px-3 py-1 rounded-full">未確認</span>}
+            </div>
+            {!companyEmailVerified && profile.application_email && (
+              <>
+                {profile.status !== 'pending' && (
+                  <p className="text-xs text-gray-500 mt-2 leading-relaxed">
+                    会社メールアドレスを確認すると、所属会社の登録ドメインとの一致が判定されます。
+                  </p>
+                )}
+                {companyEmailMessage && (
+                  <p className={`text-xs mt-2 ${companyEmailMessage.ok ? 'text-green-700' : 'text-red-500'}`}>{companyEmailMessage.text}</p>
+                )}
+                <button
+                  onClick={handleResendCompanyEmail}
+                  disabled={companyEmailSending}
+                  className="mt-3 text-xs px-3 py-1.5 rounded-lg border border-teal-400 text-teal-600 hover:bg-teal-50 disabled:opacity-50 transition font-medium"
+                >
+                  {companyEmailSending ? '送信中...' : '確認メールを再送する'}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
         {/* ヘッダー */}
-        <div className="bg-stone-50 rounded-2xl shadow-sm border border-stone-200 px-6 py-5 flex items-center justify-between">
-          <div>
+        <div className="bg-stone-50 rounded-2xl shadow-sm border border-stone-200 px-6 py-5 flex items-center justify-between gap-3">
+          <div className="min-w-0">
             <p className="text-lg font-bold text-gray-800">{displayName}</p>
             <p className="text-xs text-gray-500 mt-0.5">{profile.company_name}</p>
           </div>
           {profile.status === 'active' && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               {profile.is_visible
-                ? <span className="text-xs bg-green-100 text-green-700 font-medium px-3 py-1 rounded-full">✓ 公開中</span>
-                : <span className="text-xs bg-gray-100 text-gray-500 font-medium px-3 py-1 rounded-full">一時停止中</span>
+                ? <span className="text-xs bg-green-100 text-green-700 font-medium px-3 py-1 rounded-full whitespace-nowrap">✓ 公開中</span>
+                : <span className="text-xs bg-gray-100 text-gray-500 font-medium px-3 py-1 rounded-full whitespace-nowrap">本人設定で非公開</span>
               }
               <button
                 onClick={handleToggleVisibility}
                 disabled={visibilityUpdating}
-                className={`text-xs px-3 py-1 rounded-full border transition font-medium ${
+                className={`text-xs px-3 py-1 rounded-full border transition font-medium whitespace-nowrap ${
                   profile.is_visible
                     ? 'border-gray-300 text-gray-500 hover:bg-gray-100'
                     : 'border-teal-400 text-teal-600 hover:bg-teal-50'
@@ -431,7 +529,7 @@ export default function SalespersonDashboard() {
         </div>
 
         {/* タブ */}
-        <div className="flex bg-stone-200 rounded-xl p-1 gap-1 flex-wrap">
+        <div className="flex bg-stone-200 rounded-xl p-1 gap-1 overflow-x-auto">
           {([
             { key: 'reviews', label: '口コミ管理' },
             { key: 'offers', label: `相談リクエスト${offersList.filter(o => o.status === 'new').length > 0 ? ` (${offersList.filter(o => o.status === 'new').length})` : ''}` },
@@ -441,7 +539,7 @@ export default function SalespersonDashboard() {
             <button
               key={t.key}
               onClick={() => setTab(t.key)}
-              className={`flex-1 text-xs font-medium py-2 rounded-lg transition ${
+              className={`flex-1 shrink-0 whitespace-nowrap text-xs font-medium px-3 py-2 rounded-lg transition ${
                 tab === t.key ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
@@ -470,7 +568,7 @@ export default function SalespersonDashboard() {
                 <div className="flex flex-col items-center gap-4">
                   <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-sm">
                     <QRCodeSVG
-                      value={`${typeof window !== 'undefined' ? window.location.origin : 'https://eigyo-no-tsuchihyo.vercel.app'}/review/${qrToken}`}
+                      value={`${typeof window !== 'undefined' ? window.location.origin : 'https://ie-hitooshi.jp'}/review/${qrToken}`}
                       size={160}
                       bgColor="#ffffff"
                       fgColor="#1c1917"
@@ -558,7 +656,17 @@ export default function SalespersonDashboard() {
               <div className="flex items-center gap-4">
                 <div className="w-16 h-16 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center text-3xl shrink-0">
                   {imageUrl
-                    ? <img src={imageUrl} alt="プロフィール" className="w-full h-full object-cover" />
+                    ? <img
+                        src={imageUrl}
+                        alt="プロフィール"
+                        className="w-full h-full object-cover"
+                        onError={() => {
+                          setImageUrl(null)
+                          if (!imagePath) return
+                          createClient().storage.from('profile-images').createSignedUrl(imagePath, 300)
+                            .then(({ data }) => { if (data?.signedUrl) setImageUrl(data.signedUrl) })
+                        }}
+                      />
                     : '👤'}
                 </div>
                 <label className={`cursor-pointer text-sm border border-stone-300 text-gray-600 hover:bg-stone-100 font-medium px-4 py-2 rounded-xl transition ${imageUploading ? 'opacity-50 pointer-events-none' : ''}`}>
@@ -924,18 +1032,25 @@ export default function SalespersonDashboard() {
         )}
 
         {/* ===== 施主プレビュータブ ===== */}
-        {/* 運営による非公開中は公開ビューに行が無く詳細ページが読み込み中のままになるため、プレビューへの導線を出さない */}
-        {tab === 'preview' && profile.status === 'admin_hidden' && (
+        {/* 公開VIEWに含まれない状態（承認待ち・本人非公開・運営による非公開など）では詳細ページを表示できないため、プレビューへの導線を出さない */}
+        {tab === 'preview' && !canPreview && (
           <div className="bg-stone-50 rounded-2xl shadow-sm border border-stone-200 p-6 text-center space-y-2">
             <span className="text-4xl block">🔒</span>
             <p className="text-sm font-bold text-gray-700">現在、施主向けページは表示されません</p>
             <p className="text-xs text-gray-400 leading-relaxed">
-              運営によりプロフィールが非公開のため、施主プレビューは利用できません。<br />
-              運営による再公開後にご利用いただけます。
+              {profile.status === 'admin_hidden' ? (
+                <>運営によりプロフィールが非公開のため、施主プレビューは利用できません。<br />運営による再公開後にご利用いただけます。</>
+              ) : profile.status === 'pending' ? (
+                '施主プレビューはプロフィールの公開後に利用できます。'
+              ) : profile.status === 'active' ? (
+                '本人設定で非公開にしているため、施主プレビューは利用できません。公開を再開すると利用できます。'
+              ) : (
+                '現在の状態では施主プレビューは利用できません。'
+              )}
             </p>
           </div>
         )}
-        {tab === 'preview' && profile.status !== 'admin_hidden' && (
+        {tab === 'preview' && canPreview && (
           <div className="space-y-4">
             <div className="bg-stone-50 rounded-2xl shadow-sm border border-stone-200 p-6 text-center space-y-4">
               <span className="text-4xl block">👁️</span>

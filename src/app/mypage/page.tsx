@@ -39,7 +39,6 @@ type Salesperson = {
   id: string
   company_name: string
   name_initials: string | null
-  profile_image_url: string | null
 }
 
 // 施主が接点を持った全営業（オファー・口コミ・プロフィール開示）
@@ -61,6 +60,7 @@ export default function MyPage() {
   const [loadError, setLoadError] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [groups, setGroups] = useState<ContactGroup[]>([])
+  const [signedUrlMap, setSignedUrlMap] = useState<Record<string, string>>({})
   const [activeTab, setActiveTab] = useState<'all' | 'offers' | 'reviews'>('all')
 
   useEffect(() => {
@@ -81,13 +81,9 @@ export default function MyPage() {
         { data: myReviews, error: reviewsError },
         { data: myOffers, error: offersError },
         { data: myUnlocks, error: unlocksError },
+        { data: unlockedRpcData, error: unlockedRpcError },
       ] = await Promise.all([
-        supabase
-          .from('anonymous_reviews')
-          .select('id, salesperson_id, phase, rating, content, status, created_at')
-          .eq('user_id', user.id)
-          .neq('status', 'superseded')
-          .order('created_at', { ascending: false }),
+        supabase.rpc('get_my_reviews'),
         supabase
           .from('offers')
           .select('id, salesperson_id, area, timing, message, status, created_at')
@@ -98,9 +94,10 @@ export default function MyPage() {
           .from('unlocked_profiles')
           .select('agent_id')
           .eq('buyer_id', user.id),
+        supabase.rpc('get_my_unlocked_salesperson_profiles'),
       ])
-      if (reviewsError || offersError || unlocksError) {
-        fail('history load error', { reviewsError, offersError, unlocksError })
+      if (reviewsError || offersError || unlocksError || unlockedRpcError) {
+        fail('history load error', { reviewsError, offersError, unlocksError, unlockedRpcError })
         return
       }
 
@@ -124,7 +121,7 @@ export default function MyPage() {
 
       const { data: salespeople, error: salespeopleError } = await supabase
         .from('safe_salesperson_profiles')
-        .select('id, company_name, name_initials, profile_image_url')
+        .select('id, company_name, name_initials')
         .in('id', spIds)
       // VIEW の取得に失敗した場合は、全員を非公開と誤判定しないようエラー表示にする
       if (salespeopleError) {
@@ -157,14 +154,43 @@ export default function MyPage() {
         }
       })
 
+      const unlockedList: Array<{ id: string; profile_image_url: string | null }> = unlockedRpcData ?? []
+      const pathToAgentId: Record<string, string> = {}
+      const paths: string[] = []
+      for (const u of unlockedList) {
+        if (u.profile_image_url) {
+          pathToAgentId[u.profile_image_url] = u.id
+          paths.push(u.profile_image_url)
+        }
+      }
+      const newSignedUrlMap: Record<string, string> = {}
+      if (paths.length > 0 && !cancelled) {
+        const { data: signedList } = await supabase.storage
+          .from('profile-images').createSignedUrls(paths, 300)
+        paths.forEach((path, idx) => {
+          const item = signedList?.[idx]
+          const agentId = pathToAgentId[path]
+          if (agentId && item?.signedUrl) newSignedUrlMap[agentId] = item.signedUrl
+        })
+      }
+
       if (cancelled) return
       setGroups(result)
+      setSignedUrlMap(newSignedUrlMap)
       setLoadError(false)
       setLoading(false)
     }
     load().catch((e) => fail('load exception', e))
     return () => { cancelled = true }
   }, [router, reloadKey])
+
+  useEffect(() => {
+    const supabase = createClient()
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') setSignedUrlMap({})
+    })
+    return () => subscription.unsubscribe()
+  }, [])
 
   if (loading) return <div className="min-h-screen bg-stone-100 flex items-center justify-center text-gray-400">読み込み中...</div>
 
@@ -254,8 +280,13 @@ export default function MyPage() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 rounded-full overflow-hidden bg-stone-100 flex items-center justify-center shrink-0">
-                        {salesperson.profile_image_url
-                          ? <img src={salesperson.profile_image_url} alt="" className="w-full h-full object-cover" />
+                        {signedUrlMap[salesperson.id]
+                          ? <img
+                              src={signedUrlMap[salesperson.id]}
+                              alt=""
+                              className="w-full h-full object-cover"
+                              onError={() => setSignedUrlMap(prev => { const next = { ...prev }; delete next[salesperson.id]; return next })}
+                            />
                           : <span className="text-2xl">👤</span>}
                       </div>
                       <div>
