@@ -24,7 +24,11 @@
 - 公開してよい安全列：
   `id, company_name, status, is_verified, department, core_city, area_prefecture,
    available_prefectures, specialty_styles, sales_styles, qualifications,
-   ai_summary, name_initials(マスク済), profile_image_url`
+   ai_summary, name_initials(マスク済)`
+- `profile_image_url` は **有料開示列**のため VIEW では `NULL::text` で固定。
+  ストレージパスは `get_unlocked_salesperson_profile` / `get_my_unlocked_salesperson_profiles`
+  の SECURITY DEFINER RPC 経由でのみ返す。フロントエンドは RPC 取得後に
+  Supabase Storage の署名付きURL（300秒）に変換して表示する。
 
 ### 追加禁止列（絶対に VIEW / 公開面へ出さない）
 `real_name`, `family_name`, `given_name`, `application_email`,

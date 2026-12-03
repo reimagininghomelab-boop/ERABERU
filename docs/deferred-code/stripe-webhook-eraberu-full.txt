@@ -1,0 +1,146 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import Stripe from 'https://esm.sh/stripe@14?target=deno'
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const EXPECTED_AMOUNT = 1000
+const EXPECTED_CURRENCY = 'jpy'
+
+const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
+  apiVersion: '2024-06-20',
+  httpClient: Stripe.createFetchHttpClient(),
+})
+
+Deno.serve(async (req) => {
+  const webhookSecret = Deno.env.get('STRIPE_WEBHOOK_SECRET_ERABERU')
+  if (!webhookSecret) {
+    console.error('[stripe-webhook-eraberu] STRIPE_WEBHOOK_SECRET_ERABERU is not configured')
+    return new Response('Server configuration error', { status: 500 })
+  }
+
+  const signature = req.headers.get('stripe-signature')
+  if (!signature) {
+    return new Response('Missing stripe-signature header', { status: 400 })
+  }
+
+  const body = await req.text()
+  let event: Stripe.Event
+
+  try {
+    const cryptoProvider = Stripe.createSubtleCryptoProvider()
+    event = await stripe.webhooks.constructEventAsync(
+      body,
+      signature,
+      webhookSecret,
+      undefined,
+      cryptoProvider
+    )
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err)
+    console.error('[stripe-webhook-eraberu] signature verification failed', { error: errMsg })
+    return new Response('Webhook signature verification failed', { status: 400 })
+  }
+
+  // checkout.session.completed 以外は無視して正常応答
+  if (event.type !== 'checkout.session.completed') {
+    return new Response(JSON.stringify({ received: true }), {
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
+  const session = event.data.object as Stripe.Checkout.Session
+
+  // 決済完了要件の確認
+  if (session.mode !== 'payment') {
+    console.error('[stripe-webhook-eraberu] unexpected session mode', { mode: session.mode })
+    return new Response(JSON.stringify({ received: true }), {
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
+  if (session.payment_status !== 'paid') {
+    console.error('[stripe-webhook-eraberu] payment not completed', {
+      payment_status: session.payment_status,
+    })
+    return new Response(JSON.stringify({ received: true }), {
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
+  // 金額・通貨の確認（署名済みイベント内の情報を使用）
+  if (session.amount_total !== EXPECTED_AMOUNT || session.currency !== EXPECTED_CURRENCY) {
+    console.error('[stripe-webhook-eraberu] unexpected amount or currency', {
+      amount_total: session.amount_total,
+      currency: session.currency,
+    })
+    return new Response(JSON.stringify({ received: true }), {
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
+  const salespersonId = session.metadata?.salesperson_id
+  const userId = session.client_reference_id
+  const sessionId = session.id
+  const paymentIntent = session.payment_intent
+
+  if (!salespersonId || !userId || !sessionId) {
+    console.error('[stripe-webhook-eraberu] missing required fields', {
+      has_salesperson_id: !!salespersonId,
+      has_user_id: !!userId,
+      has_session_id: !!sessionId,
+    })
+    // データ欠損は再試行しても解消しないため 200 を返す
+    return new Response(JSON.stringify({ received: true }), {
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
+  if (!UUID_REGEX.test(salespersonId) || !UUID_REGEX.test(userId)) {
+    console.error('[stripe-webhook-eraberu] invalid UUID format in metadata')
+    return new Response(JSON.stringify({ received: true }), {
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
+  const supabase = createClient(
+    Deno.env.get('SUPABASE_URL') ?? '',
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  )
+
+  const { error } = await supabase.from('unlocked_profiles').insert({
+    buyer_id: userId,
+    agent_id: salespersonId,
+    stripe_payment_id: typeof paymentIntent === 'string' ? paymentIntent : null,
+  })
+
+  if (error) {
+    if (error.code === '23505') {
+      // UNIQUE 違反: すでに開示済み → 冪等に 200 を返す
+      return new Response(JSON.stringify({ received: true }), {
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+    if (error.code === '23503') {
+      // FK 違反: buyer_id または agent_id が存在しない → 再試行しても解消しないため 200
+      // 支払い済みにもかかわらず開示できなかった可能性があるためトレース可能な情報を記録
+      console.error('[stripe-webhook-eraberu] FK violation - unlock failed after payment', {
+        code: error.code,
+        event_id_suffix: event.id?.slice(-8) ?? 'unknown',
+        session_id_suffix: sessionId.slice(-8),
+        timestamp: new Date().toISOString(),
+      })
+      return new Response(JSON.stringify({ received: true }), {
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+    // 一時的な DB エラー: Stripe に再試行させる
+    console.error('[stripe-webhook-eraberu] insert error', {
+      code: error.code,
+      message: error.message,
+    })
+    return new Response('Database error', { status: 500 })
+  }
+
+  return new Response(JSON.stringify({ received: true }), {
+    headers: { 'Content-Type': 'application/json' },
+  })
+})
