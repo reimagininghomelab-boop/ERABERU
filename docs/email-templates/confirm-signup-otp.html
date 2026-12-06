@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>メール認証コードのお知らせ</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f5f5f0;font-family:'Helvetica Neue',Arial,'Hiragino Kaku Gothic ProN','Hiragino Sans',Meiryo,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f5f5f0;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background-color:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.08);">
+
+          <!-- ヘッダー -->
+          <tr>
+            <td style="background-color:#008f83;padding:24px 32px;">
+              <p style="margin:0;color:#ffffff;font-size:18px;font-weight:700;letter-spacing:-0.3px;">いえづくりのヒト推し</p>
+              <p style="margin:4px 0 0;color:rgba(255,255,255,0.75);font-size:12px;">注文住宅の担当者選び</p>
+            </td>
+          </tr>
+
+          <!-- 本文 -->
+          <tr>
+            <td style="padding:32px;">
+              <p style="margin:0 0 8px;color:#1a1a1a;font-size:16px;font-weight:700;">メール認証コードのお知らせ</p>
+              <p style="margin:0 0 24px;color:#555;font-size:14px;line-height:1.7;">
+                以下の認証コードを、いえづくりのヒト推しの認証コード入力画面にご入力ください。
+              </p>
+
+              <!-- 認証コード表示 -->
+              <table width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td align="center" style="background-color:#f0faf9;border:2px solid #008f83;border-radius:12px;padding:24px 16px;">
+                    <p style="margin:0 0 6px;color:#008f83;font-size:12px;font-weight:600;letter-spacing:0.5px;">認証コード</p>
+                    <p style="margin:0;color:#1a1a1a;font-size:32px;font-weight:800;letter-spacing:0.15em;font-variant-numeric:tabular-nums;">{{ .Token }}</p>
+                    <p style="margin:8px 0 0;color:#888;font-size:12px;">有効期限：60分</p>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:24px 0 0;color:#555;font-size:14px;line-height:1.7;">
+                認証コードは他の人と共有しないでください。
+              </p>
+              <p style="margin:12px 0 0;color:#555;font-size:14px;line-height:1.7;">
+                このメールに心当たりがない場合は、そのまま破棄してください。
+              </p>
+            </td>
+          </tr>
+
+          <!-- 区切り -->
+          <tr>
+            <td style="padding:0 32px;">
+              <hr style="border:none;border-top:1px solid #e8e8e4;margin:0;" />
+            </td>
+          </tr>
+
+          <!-- フッター -->
+          <tr>
+            <td style="padding:20px 32px 28px;">
+              <p style="margin:0 0 4px;color:#aaa;font-size:11px;">いえづくりのヒト推し 運営事務局</p>
+              <p style="margin:0 0 6px;">
+                <a href="https://ie-hitooshi.jp" style="color:#008f83;font-size:11px;text-decoration:none;">https://ie-hitooshi.jp</a>
+              </p>
+              <p style="margin:0;color:#aaa;font-size:11px;">※このメールは送信専用です。</p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

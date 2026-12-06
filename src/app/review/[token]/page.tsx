@@ -26,6 +26,10 @@ export default function AnonymousReviewPage() {
   const [email, setEmail] = useState('')
   const [accessToken, setAccessToken] = useState<string | null>(null)
   const [sendingOtp, setSendingOtp] = useState(false)
+  // OTP入力（email-sent状態）
+  const [otpCode, setOtpCode] = useState('')
+  const [verifyingOtp, setVerifyingOtp] = useState(false)
+  const [resendCountdown, setResendCountdown] = useState(0)
 
   const [phase, setPhase] = useState<Phase>('pre_contract')
   const [rating, setRating] = useState(0)
@@ -97,6 +101,13 @@ export default function AnonymousReviewPage() {
     setLoading(false)
   }
 
+  // OTPカウントダウンタイマー
+  useEffect(() => {
+    if (resendCountdown <= 0) return
+    const timer = setTimeout(() => setResendCountdown(c => c - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [resendCountdown])
+
   const sendOtp = async () => {
     if (!email.trim() || !email.includes('@')) {
       setError('正しいメールアドレスを入力してください')
@@ -116,12 +127,49 @@ export default function AnonymousReviewPage() {
       })
 
       if (otpError) throw otpError
+      setOtpCode('')
+      setResendCountdown(60)
       setStep('email-sent')
     } catch {
       setError('メールの送信に失敗しました。もう一度お試しください。')
     } finally {
       setSendingOtp(false)
     }
+  }
+
+  const handleVerifyOtpForReview = async () => {
+    if (otpCode.length < 8) return
+    setVerifyingOtp(true)
+    setError('')
+    const supabase = createClient()
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: email.trim().toLowerCase(),
+      token: otpCode,
+      type: 'email',
+    })
+    if (error) {
+      setError('認証コードが正しくないか、有効期限が切れています。再送してお試しください。')
+      setVerifyingOtp(false)
+      return
+    }
+    const session = data?.session
+    if (!session?.access_token) {
+      setError('認証に失敗しました。もう一度お試しください。')
+      setVerifyingOtp(false)
+      return
+    }
+    // 担当者データを取得してフォームへ遷移
+    const { data: qrData } = await supabase.rpc('get_salesperson_by_qr_token', { p_token: token as string })
+    const salespersonData = Array.isArray(qrData) ? qrData[0] : null
+    if (!salespersonData) {
+      setNotFound(true)
+      setVerifyingOtp(false)
+      return
+    }
+    setSalesperson(salespersonData)
+    setAccessToken(session.access_token)
+    setStep('form')
+    setVerifyingOtp(false)
   }
 
   const handleSubmit = async () => {
@@ -347,29 +395,73 @@ export default function AnonymousReviewPage() {
           </div>
         )}
 
-        {/* STEP 2b: メール送信済み */}
+        {/* STEP 2b: メール送信済み・OTP入力 */}
         {step === 'email-sent' && (
-          <div className="bg-white rounded-2xl shadow-sm border border-stone-200 p-8 text-center space-y-4">
-            <span className="text-5xl block">📧</span>
-            <div className="space-y-2">
+          <div className="bg-white rounded-2xl shadow-sm border border-stone-200 p-6 space-y-4">
+            <div className="text-center space-y-2">
+              <span className="text-5xl block">📧</span>
               <p className="text-base font-bold text-gray-700">認証メールを送信しました</p>
               <p className="text-sm text-gray-500 leading-relaxed">
-                <span className="font-medium text-gray-700">{email}</span><br />
-                に認証リンクを送りました。メールを開いてリンクをタップしてください。
+                <span className="font-medium text-gray-700">{email}</span> に送りました。<br />
+                メールに記載された認証コードを入力するか、認証リンクを開いてください。
               </p>
             </div>
-            <div className="bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 text-left">
+
+            <div className="space-y-2">
+              <label className="block text-xs text-gray-500 font-medium">認証コード（8桁）</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={otpCode}
+                onChange={(e) => {
+                  setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 8))
+                  setError('')
+                }}
+                placeholder="00000000"
+                maxLength={8}
+                className="w-full text-sm text-gray-800 border border-stone-200 rounded-xl px-4 py-3 text-center tracking-[0.3em] text-lg focus:outline-none focus:ring-2 focus:ring-orange-300"
+                disabled={verifyingOtp}
+              />
+            </div>
+
+            {error && (
+              <p className="text-sm text-red-500 bg-red-50 rounded-xl px-4 py-3">{error}</p>
+            )}
+
+            <button
+              onClick={handleVerifyOtpForReview}
+              disabled={verifyingOtp || otpCode.length < 8}
+              className="w-full bg-orange-500 hover:bg-orange-400 disabled:bg-gray-200 disabled:text-gray-400 text-white font-bold py-4 rounded-xl transition text-sm"
+            >
+              {verifyingOtp ? '認証中...' : '認証コードで認証する'}
+            </button>
+
+            <div className="bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
               <p className="text-xs text-amber-700 leading-relaxed">
                 メールが届かない場合は、迷惑メールフォルダをご確認ください。
-                数分待っても届かない場合は、もう一度お試しください。
               </p>
             </div>
-            <button
-              onClick={() => { setStep('email'); setError('') }}
-              className="text-xs text-gray-400 hover:text-gray-600 transition"
-            >
-              メールアドレスを変更する
-            </button>
+
+            <div className="text-center space-y-2">
+              {resendCountdown > 0 ? (
+                <p className="text-xs text-gray-400">{resendCountdown}秒後に再送できます</p>
+              ) : (
+                <button
+                  onClick={sendOtp}
+                  disabled={verifyingOtp || sendingOtp}
+                  className="text-xs text-orange-500 hover:text-orange-600 underline disabled:opacity-50"
+                >
+                  {sendingOtp ? '送信中...' : '認証メールを再送する'}
+                </button>
+              )}
+              <button
+                onClick={() => { setStep('email'); setError(''); setOtpCode('') }}
+                className="block w-full text-center text-xs text-gray-400 hover:text-gray-600 transition"
+              >
+                メールアドレスを変更する
+              </button>
+            </div>
           </div>
         )}
 

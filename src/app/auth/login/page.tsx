@@ -30,8 +30,6 @@ function toJapanese(msg: string): string {
 }
 
 const DUPLICATE_ACCOUNT_NOTICE = '同じメールアドレスで複数のアカウントを作成することはできません。'
-// 登録済みメールでも signUp がエラーにならない場合があるため、メール送信を断定せず、登録有無で表示を変えない
-const SIGNUP_ACCEPTED_MESSAGE = '登録手続きを受け付けました。確認メールが届いた場合は、メール内のリンクから登録を完了してからログインしてください。'
 
 function LoginContent() {
   const searchParams = useSearchParams()
@@ -45,13 +43,35 @@ function LoginContent() {
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const [qrLinked, setQrLinked] = useState(false)
+  // OTP認証（施主signup後）
+  const [otpStep, setOtpStep] = useState(false)
+  const [otpCode, setOtpCode] = useState('')
+  const [verifyingOtp, setVerifyingOtp] = useState(false)
+  const [signupEmail, setSignupEmail] = useState('')
+  const [resendCountdown, setResendCountdown] = useState(0)
 
-  // すでにログイン済みなら適切なページへリダイレクト
+  // OTPカウントダウンタイマー
+  useEffect(() => {
+    if (resendCountdown <= 0) return
+    const timer = setTimeout(() => setResendCountdown(c => c - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [resendCountdown])
+
+  // すでにログイン済みなら適切なページへリダイレクト。OTP入力中状態をリロード後に復元
   useEffect(() => {
     if (fromQr) return
     const supabase = createClient()
+    // OTP入力中状態の復元（リロード対応）
+    const savedOtpEmail = sessionStorage.getItem('buyer_otp_email')
+    if (savedOtpEmail) {
+      setSignupEmail(savedOtpEmail)
+      setEmail(savedOtpEmail)
+      setMode('signup')
+      setOtpStep(true)
+    }
     supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return
+      sessionStorage.removeItem('buyer_otp_email')
       const redirectParam = searchParams.get('redirect')
       if (redirectParam && isSafeRedirect(redirectParam)) { window.location.href = redirectParam; return }
       const { data: sp } = await supabase
@@ -119,7 +139,11 @@ function LoginContent() {
         if (error && !error.message.includes('already registered')) {
           setError(error.message)
         } else {
-          setMessage(SIGNUP_ACCEPTED_MESSAGE)
+          sessionStorage.setItem('buyer_otp_email', email)
+          setSignupEmail(email)
+          setOtpStep(true)
+          setOtpCode('')
+          setResendCountdown(60)
         }
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -135,6 +159,46 @@ function LoginContent() {
       setError('エラーが発生しました。もう一度お試しください。')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleVerifyOtp = async () => {
+    if (otpCode.length < 8) return
+    setVerifyingOtp(true)
+    setError('')
+    const supabase = createClient()
+    const { data, error } = await supabase.auth.verifyOtp({ email: signupEmail, token: otpCode, type: 'email' })
+    if (error) {
+      setError('認証コードが正しくないか、有効期限が切れています。再送してお試しください。')
+      setVerifyingOtp(false)
+      return
+    }
+    sessionStorage.removeItem('buyer_otp_email')
+    const user = data?.user
+    const redirectParam = searchParams.get('redirect')
+    if (redirectParam && isSafeRedirect(redirectParam)) {
+      window.location.href = redirectParam
+      return
+    } else if (user) {
+      const { data: sp } = await supabase
+        .from('salesperson_profiles').select('id').eq('user_id', user.id).maybeSingle()
+      window.location.href = sp ? '/salesperson/dashboard' : '/search'
+      return
+    }
+    window.location.href = '/'
+  }
+
+  const handleResendOtp = async () => {
+    setOtpCode('')
+    setError('')
+    setResendCountdown(60)
+    const supabase = createClient()
+    const { error } = await supabase.auth.resend({ type: 'signup', email: signupEmail })
+    if (error) {
+      setError(error.message.includes('rate') || error.message.includes('too many')
+        ? '再送まで少し時間をおいてください。'
+        : '再送に失敗しました。')
+      setResendCountdown(0)
     }
   }
 
@@ -189,67 +253,138 @@ function LoginContent() {
         <p className="text-sm text-gray-500 mb-8">
           {mode === 'login'
             ? '営業マンへのオファーにはログインが必要です'
+            : mode === 'signup' && otpStep
+            ? 'メールに届いた認証コードを入力してください'
             : mode === 'signup'
             ? '無料でアカウントを作成できます'
             : 'メールアドレスを入力するとリセット用のリンクを送信します'}
         </p>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="text-xs text-gray-500 mb-1 block">メールアドレス</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm text-gray-800 bg-stone-50 focus:outline-none focus:ring-2 focus:ring-orange-300"
-              placeholder="example@mail.com"
-            />
-          </div>
-
-          {mode !== 'reset' && (
+        {/* OTP入力UI（signup後） */}
+        {mode === 'signup' && otpStep && (
+          <div className="space-y-4">
+            <div className="text-center">
+              <div className="text-4xl mb-3">📧</div>
+              <p className="text-sm text-gray-500 leading-relaxed">
+                <span className="font-medium text-gray-700">{signupEmail}</span><br />
+                に8桁の認証コードを記載したメールを送りました。
+              </p>
+            </div>
             <div>
-              <label className="text-xs text-gray-500 mb-1 block">パスワード</label>
+              <label className="text-xs text-gray-500 mb-1 block">認証コード（8桁）</label>
               <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={6}
-                className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm text-gray-800 bg-stone-50 focus:outline-none focus:ring-2 focus:ring-orange-300"
-                placeholder="6文字以上"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={otpCode}
+                onChange={(e) => {
+                  setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 8))
+                  setError('')
+                }}
+                placeholder="00000000"
+                maxLength={8}
+                className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm text-gray-800 bg-stone-50 text-center tracking-[0.3em] text-lg focus:outline-none focus:ring-2 focus:ring-orange-300"
+                disabled={verifyingOtp}
               />
             </div>
-          )}
-
-          {mode === 'signup' && <p className="text-xs text-gray-500">{DUPLICATE_ACCOUNT_NOTICE}</p>}
-
-          {error && <p className="text-sm text-red-500">{error}</p>}
-          {message && <p className="text-sm text-green-600">{message}</p>}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-orange-500 hover:bg-orange-400 disabled:bg-orange-300 text-white font-bold py-3 rounded-xl transition text-sm"
-          >
-            {loading ? '処理中...' : mode === 'login' ? 'ログイン' : mode === 'signup' ? 'アカウントを作成' : 'リセットメールを送る'}
-          </button>
-        </form>
-
-        {mode === 'login' && (
-          <button
-            onClick={() => { setMode('reset'); setError(''); setMessage('') }}
-            className="w-full text-center text-xs text-gray-400 hover:text-gray-600 transition mt-4"
-          >
-            パスワードをお忘れの方はこちら
-          </button>
+            {error && <p className="text-sm text-red-500">{error}</p>}
+            <button
+              onClick={handleVerifyOtp}
+              disabled={verifyingOtp || otpCode.length < 8}
+              className="w-full bg-orange-500 hover:bg-orange-400 disabled:bg-orange-300 text-white font-bold py-3 rounded-xl transition text-sm"
+            >
+              {verifyingOtp ? '認証中...' : 'メールアドレスを認証する'}
+            </button>
+            <div className="text-center space-y-2">
+              {resendCountdown > 0 ? (
+                <p className="text-xs text-gray-400">{resendCountdown}秒後に再送できます</p>
+              ) : (
+                <button
+                  onClick={handleResendOtp}
+                  disabled={verifyingOtp}
+                  className="text-xs text-orange-500 hover:text-orange-600 underline"
+                >
+                  認証コードを再送する
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  setOtpStep(false)
+                  setOtpCode('')
+                  setError('')
+                  setResendCountdown(0)
+                  sessionStorage.removeItem('buyer_otp_email')
+                }}
+                className="block w-full text-center text-xs text-gray-400 hover:text-gray-600"
+              >
+                メールアドレスを変更する
+              </button>
+            </div>
+            <p className="text-xs text-gray-400 text-center">認証コードは60分間有効です。</p>
+          </div>
         )}
-        <button
-          onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(''); setMessage('') }}
-          className="w-full text-center text-sm text-gray-400 hover:text-gray-600 transition mt-3"
-        >
-          {mode === 'login' ? 'アカウントをお持ちでない方はこちら →' : 'ログインはこちら →'}
-        </button>
+
+        {/* 通常フォーム（OTP入力中は非表示） */}
+        {!(mode === 'signup' && otpStep) && (
+          <>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="text-xs text-gray-500 mb-1 block">メールアドレス</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm text-gray-800 bg-stone-50 focus:outline-none focus:ring-2 focus:ring-orange-300"
+                  placeholder="example@mail.com"
+                />
+              </div>
+
+              {mode !== 'reset' && (
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block">パスワード</label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    minLength={6}
+                    className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm text-gray-800 bg-stone-50 focus:outline-none focus:ring-2 focus:ring-orange-300"
+                    placeholder="6文字以上"
+                  />
+                </div>
+              )}
+
+              {mode === 'signup' && <p className="text-xs text-gray-500">{DUPLICATE_ACCOUNT_NOTICE}</p>}
+
+              {error && <p className="text-sm text-red-500">{error}</p>}
+              {message && <p className="text-sm text-green-600">{message}</p>}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full bg-orange-500 hover:bg-orange-400 disabled:bg-orange-300 text-white font-bold py-3 rounded-xl transition text-sm"
+              >
+                {loading ? '処理中...' : mode === 'login' ? 'ログイン' : mode === 'signup' ? 'アカウントを作成' : 'リセットメールを送る'}
+              </button>
+            </form>
+
+            {mode === 'login' && (
+              <button
+                onClick={() => { setMode('reset'); setError(''); setMessage('') }}
+                className="w-full text-center text-xs text-gray-400 hover:text-gray-600 transition mt-4"
+              >
+                パスワードをお忘れの方はこちら
+              </button>
+            )}
+            <button
+              onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(''); setMessage('') }}
+              className="w-full text-center text-sm text-gray-400 hover:text-gray-600 transition mt-3"
+            >
+              {mode === 'login' ? 'アカウントをお持ちでない方はこちら →' : 'ログインはこちら →'}
+            </button>
+          </>
+        )}
       </div>
     </main>
   )

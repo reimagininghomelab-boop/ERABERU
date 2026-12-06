@@ -78,6 +78,11 @@ export default function SalespersonRegisterPage() {
   const [password, setPassword] = useState('')
   const [step1Loading, setStep1Loading] = useState(false)
   const [step1Error, setStep1Error] = useState('')
+  // OTP認証（email_sent状態）
+  const [otpCode, setOtpCode] = useState('')
+  const [verifyingOtp, setVerifyingOtp] = useState(false)
+  const [otpError, setOtpError] = useState('')
+  const [resendCountdown, setResendCountdown] = useState(0)
 
   // Step 2
   const [familyName, setFamilyName] = useState('')
@@ -191,12 +196,22 @@ export default function SalespersonRegisterPage() {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user) {
+        sessionStorage.removeItem('salesperson_otp_email')
         const appMeta = session.user.app_metadata as { account_type?: string } | undefined
         const userMeta = session.user.user_metadata as UserMetadata | undefined
         checkSession(session.user.id, appMeta, userMeta)
       } else {
         // リンクを別のブラウザで開いた・リンクが使用済みなどで、リンクからログインできなかった
-        if (fromEmailLink) setEmailLinkLoginFailed(true)
+        if (fromEmailLink) {
+          setEmailLinkLoginFailed(true)
+        } else {
+          // ページリロード後のOTP入力状態を復元
+          const savedEmail = sessionStorage.getItem('salesperson_otp_email')
+          if (savedEmail) {
+            setEmail(savedEmail)
+            setStep('email_sent')
+          }
+        }
         setInitializing(false)
       }
     })
@@ -275,11 +290,66 @@ export default function SalespersonRegisterPage() {
       localStorage.setItem('pending_company_id', selectedCompanyId)
       if (isOtherCompany) localStorage.setItem('pending_company_name', companyNameInput.trim())
 
+      sessionStorage.setItem('salesperson_otp_email', email)
+      setResendCountdown(60)
       setStep1Loading(false)
       setStep('email_sent')
     } catch {
       setStep1Error('通信に失敗しました。時間をおいて再度お試しください。')
       setStep1Loading(false)
+    }
+  }
+
+  // OTPカウントダウンタイマー
+  useEffect(() => {
+    if (resendCountdown <= 0) return
+    const timer = setTimeout(() => setResendCountdown(c => c - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [resendCountdown])
+
+  const handleVerifyOtp = async () => {
+    if (otpCode.length < 8) return
+    setVerifyingOtp(true)
+    setOtpError('')
+    const supabase = createClient()
+    const { error } = await supabase.auth.verifyOtp({ email, token: otpCode, type: 'email' })
+    if (error) {
+      setOtpError('認証コードが正しくないか、有効期限が切れています。再送してお試しください。')
+      setVerifyingOtp(false)
+      return
+    }
+    // 成功時: onAuthStateChange が SIGNED_IN を受け取り checkSession へ遷移する
+    // sessionStorage は onAuthStateChange 側で削除する
+  }
+
+  const handleResendOtp = async () => {
+    if (!password) {
+      setOtpError('再送するには最初の画面に戻って再度入力してください。')
+      return
+    }
+    setOtpCode('')
+    setOtpError('')
+    setResendCountdown(60)
+    try {
+      const res = await fetch('/api/salesperson/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          password,
+          company_id: selectedCompanyId,
+          application_company_name: isOtherCompany ? companyNameInput.trim() : '',
+          company_email: companyEmail.trim().toLowerCase(),
+        }),
+      })
+      const data = await res.json() as { accepted?: boolean; error?: string }
+      if (!res.ok) {
+        setOtpError(data.error ?? '再送に失敗しました')
+        setResendCountdown(0)
+      }
+    } catch {
+      setOtpError('通信に失敗しました。')
+      setResendCountdown(0)
     }
   }
 
@@ -565,17 +635,68 @@ export default function SalespersonRegisterPage() {
           </div>
         )}
 
-        {/* メール確認待ち */}
+        {/* メール確認待ち: OTP入力 */}
         {step === 'email_sent' && (
-          <div className="bg-white rounded-2xl shadow-sm p-8 text-center">
-            <div className="text-4xl mb-4">📧</div>
-            <h2 className="text-lg font-bold text-stone-800 mb-2">登録手続きを受け付けました</h2>
-            <p className="text-stone-500 text-sm leading-relaxed">
-              <span className="font-medium text-stone-700">{email}</span> に確認メールが届いた場合は、<br />
-              メール内のリンクをクリックするとプロフィール入力に進めます。
-            </p>
-            <p className="text-xs text-stone-500 mt-4">{DUPLICATE_ACCOUNT_NOTICE}</p>
-            <p className="text-xs text-stone-400 mt-2">メールが届かない場合は迷惑メールフォルダをご確認ください。</p>
+          <div className="bg-white rounded-2xl shadow-sm p-8 space-y-5">
+            <div className="text-center">
+              <div className="text-4xl mb-3">📧</div>
+              <h2 className="text-lg font-bold text-stone-800 mb-1">認証コードを入力してください</h2>
+              <p className="text-stone-500 text-sm leading-relaxed">
+                <span className="font-medium text-stone-700">{email}</span><br />
+                に8桁の認証コードを記載したメールを送りました。
+              </p>
+            </div>
+            <div className="space-y-2">
+              <label className="block text-xs font-medium text-stone-500">認証コード（8桁）</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={otpCode}
+                onChange={(e) => {
+                  setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 8))
+                  setOtpError('')
+                }}
+                placeholder="00000000"
+                maxLength={8}
+                className="w-full border border-stone-200 rounded-xl px-4 py-3 text-center text-xl tracking-[0.3em] text-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-300"
+                disabled={verifyingOtp}
+              />
+            </div>
+            {otpError && <p className="text-sm text-red-500">{otpError}</p>}
+            <button
+              onClick={handleVerifyOtp}
+              disabled={verifyingOtp || otpCode.length < 8}
+              className="w-full bg-orange-500 hover:bg-orange-600 disabled:bg-orange-300 text-white font-bold py-4 rounded-2xl transition-colors text-sm"
+            >
+              {verifyingOtp ? '認証中...' : 'メールアドレスを認証する'}
+            </button>
+            <div className="text-center space-y-2">
+              {resendCountdown > 0 ? (
+                <p className="text-xs text-stone-400">{resendCountdown}秒後に再送できます</p>
+              ) : (
+                <button
+                  onClick={handleResendOtp}
+                  disabled={verifyingOtp}
+                  className="text-xs text-orange-500 hover:text-orange-600 underline disabled:opacity-50"
+                >
+                  認証コードを再送する
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  setStep(1)
+                  setOtpCode('')
+                  setOtpError('')
+                  setResendCountdown(0)
+                  sessionStorage.removeItem('salesperson_otp_email')
+                }}
+                className="block w-full text-center text-xs text-stone-400 hover:text-stone-600"
+              >
+                メールアドレスを変更する
+              </button>
+            </div>
+            <p className="text-xs text-stone-400 text-center">認証コードは60分間有効です。メールが届かない場合は迷惑メールフォルダをご確認ください。</p>
           </div>
         )}
 
