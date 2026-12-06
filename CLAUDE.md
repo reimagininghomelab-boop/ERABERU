@@ -116,11 +116,23 @@
 
 ---
 
+## 認証メール（OTP）
+
+- 営業・施主の signup 認証は **8桁OTP方式**（2026-12-07〜）。Supabase Auth の Confirm signup テンプレートが OTP 専用 HTML に設定済み
+- OTP 有効期限 3600秒・再送間隔 60秒
+- OTPメールテンプレートは `docs/email-templates/confirm-signup-otp.html`
+- Magic Link テンプレート（Recovery・会社メール認証）は変更していない
+- 施主 signup は `auth.signUp()` のみ（`emailRedirectTo` 指定なし）。`/auth/callback` ルートは存在しない
+- OTP 認証待ち状態のリロード復元に `sessionStorage` を使用：`buyer_otp_email`（施主）・`salesperson_otp_email`（営業）
+
+---
+
 ## トラブルシューティング
 
 - **カードが表示されない**: `safe_salesperson_profiles` はベーステーブルの RLS を迂回するビューのため、RLS ではなくビューの WHERE 句（`status` / `is_visible`）と対象行のデータを確認する
 - **ビルドエラー**: ブラウザ用の `supabase.ts` は `createBrowserClient` のみ使用、画面ロジックのあるページは `'use client'` を忘れずに
 - **Vercelで動かない**: 環境変数を確認してRedeploy
+- **OTPメールが届かない**: Supabase Dashboard → Auth → Email Templates → Confirm signup が OTP 専用テンプレートか確認する
 
 ---
 
