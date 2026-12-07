@@ -13,11 +13,13 @@
 -- ========== セクション1: status条件・定義・ACL・実行権限（1テーブルにまとめ） ==========
 SELECT
   p.oid::regprocedure                                                    AS signature,
+  -- 変更対象2関数（get_salesperson_by_qr_token / submit_email_verified_review 6引数版）と
+  -- 変更対象外2関数（submit_email_verified_review 4・5引数版）を明確に区別して判定
   CASE
     WHEN pg_get_functiondef(p.oid) LIKE '%status IN (''pending'', ''active'', ''admin_hidden'')%'
       THEN 'OK: pending / active / admin_hidden'
     WHEN p.proname = 'submit_email_verified_review'
-      AND pg_get_function_arguments(p.oid) NOT LIKE '%uuid DEFAULT NULL%'
+      AND p.pronargs IN (4, 5)
       AND pg_get_functiondef(p.oid) LIKE '%status = ''active''%'
       THEN 'OK: 変更対象外（activeのみ）'
     WHEN pg_get_functiondef(p.oid) LIKE '%status = ''active''%'
@@ -31,13 +33,24 @@ SELECT
   has_function_privilege('anon',          p.oid, 'EXECUTE')             AS anon_execute,
   has_function_privilege('authenticated', p.oid, 'EXECUTE')             AS authenticated_execute,
   has_function_privilege('service_role',  p.oid, 'EXECUTE')             AS service_role_execute,
-  -- PUBLIC (=X) は proacl に '=X/' が含まれるかで確認
-  (p.proacl::text LIKE '%=X/%')                                         AS public_execute
+  -- PUBLIC権限: grantee = 0（PUBLIC擬似ロール）かつ EXECUTE を持つエントリが存在するか
+  EXISTS (
+    SELECT 1
+    FROM aclexplode(
+      COALESCE(
+        p.proacl,
+        acldefault('f', p.proowner)
+      )
+    ) AS a
+    WHERE a.grantee = 0
+      AND a.privilege_type = 'EXECUTE'
+  )                                                                      AS public_execute,
+  pg_get_functiondef(p.oid)                                             AS definition
 FROM pg_proc p
 JOIN pg_namespace n ON n.oid = p.pronamespace
 WHERE n.nspname = 'public'
   AND p.proname IN ('get_salesperson_by_qr_token', 'submit_email_verified_review')
-ORDER BY p.proname, pg_get_function_arguments(p.oid);
+ORDER BY p.proname, p.pronargs;
 
 -- ========== セクション2: safe_salesperson_profiles VIEW定義（変更なし確認） ==========
 SELECT
