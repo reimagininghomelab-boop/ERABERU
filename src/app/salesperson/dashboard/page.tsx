@@ -463,7 +463,7 @@ export default function SalespersonDashboard() {
           <div className="bg-orange-50 border border-orange-200 rounded-2xl px-5 py-4">
             <p className="text-sm font-semibold text-orange-700">運営によりプロフィールが非公開になっています</p>
             <p className="text-xs text-orange-600 mt-0.5 leading-relaxed">
-              現在、検索結果やプロフィールページには表示されず、QRコードからの口コミ投稿も受け付けていません。
+              現在、検索結果やプロフィールページには表示されていません。QRコードからの口コミ受付は引き続き可能です。
               再公開には運営側の対応が必要です。ご不明な点は運営までお問い合わせください。
             </p>
           </div>
@@ -551,18 +551,11 @@ export default function SalespersonDashboard() {
         {/* ===== 口コミ管理タブ ===== */}
         {tab === 'reviews' && (
           <div className="space-y-4">
-            {profile.status === 'admin_hidden' && (
-              <div className="bg-stone-50 rounded-2xl border border-stone-200 px-5 py-4">
-                <p className="text-xs text-gray-500 leading-relaxed">
-                  運営によりプロフィールが非公開のため、口コミ用QRコードは現在利用できません。
-                </p>
-              </div>
-            )}
             {/* QRコード */}
-            {profile.status === 'active' && qrToken && (
+            {(['pending', 'active', 'admin_hidden'] as string[]).includes(profile.status) && qrToken && (
               <div className="bg-stone-50 rounded-2xl shadow-sm border border-stone-200 p-6">
                 <div className="mb-4">
-                  <p className="text-sm font-bold text-gray-700">口コミ用QRコード（契約前）</p>
+                  <p className="text-sm font-bold text-gray-700">口コミ投稿用QRコード</p>
                   <p className="text-xs text-gray-400 mt-0.5">お客様に読み取ってもらうと、会員登録なしで口コミを投稿できます</p>
                 </div>
                 <div className="flex flex-col items-center gap-4">
