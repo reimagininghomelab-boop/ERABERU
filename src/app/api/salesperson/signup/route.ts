@@ -60,22 +60,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'リクエスト形式が不正です' }, { status: 400 })
   }
 
-  const { email, password, company_id, application_company_name, company_email } = body
+  const { email, password } = body
 
   const emailStr = typeof email === 'string' ? email.trim().toLowerCase() : ''
   const passwordStr = typeof password === 'string' ? password : ''
-  const companyEmailStr = typeof company_email === 'string' ? company_email.trim().toLowerCase() : ''
-  const companyIdStr = typeof company_id === 'string' ? company_id : ''
-  const appCompanyName = typeof application_company_name === 'string' ? application_company_name.trim() : ''
 
   if (!emailStr || !EMAIL_PATTERN.test(emailStr) || emailStr.length > 254) {
     return NextResponse.json({ error: 'メールアドレスを入力してください' }, { status: 400 })
   }
   if (!passwordStr || passwordStr.length < 6) {
     return NextResponse.json({ error: 'パスワードは6文字以上で入力してください' }, { status: 400 })
-  }
-  if (!companyEmailStr || !EMAIL_PATTERN.test(companyEmailStr) || companyEmailStr.length > 254) {
-    return NextResponse.json({ error: '会社メールアドレスを入力してください' }, { status: 400 })
   }
 
   const admin = getServiceClient()
@@ -117,11 +111,7 @@ export async function POST(request: NextRequest) {
     password: passwordStr,
     email_confirm: false,
     app_metadata: { account_type: 'salesperson' },
-    user_metadata: {
-      selected_company_id: companyIdStr,
-      application_company_name: appCompanyName,
-      company_email: companyEmailStr,
-    },
+    user_metadata: {},
   })
 
   if (createError) {

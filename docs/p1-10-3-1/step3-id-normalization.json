@@ -1,0 +1,683 @@
+{
+  "generated_at": "2026-12-08T06:13:16.549Z",
+  "companies_r": [
+    {
+      "company_key": "R001",
+      "uuid": "bf13b99a-fa86-479c-aeca-8ebb19ea602d",
+      "name": "アイフルホーム（運営: 株式会社LIXIL住宅研究所 アイフルホームカンパニー）",
+      "legal_name": "株式会社LIXIL住宅研究所",
+      "is_existing": true
+    },
+    {
+      "company_key": "R002",
+      "uuid": "a6d9d661-65a8-471f-9ae3-1db5828a9f8c",
+      "name": "アイ工務店",
+      "legal_name": "株式会社アイ工務店",
+      "is_existing": true
+    },
+    {
+      "company_key": "R003",
+      "uuid": "27c3c411-9bf8-4e47-9f75-fa41fd88a895",
+      "name": "アキュラホーム（株式会社AQ Group）",
+      "legal_name": "株式会社AQ Group",
+      "is_existing": true
+    },
+    {
+      "company_key": "R004",
+      "uuid": "d3bed43e-4541-4c79-9457-04d628c6b67b",
+      "name": "クレバリーホーム",
+      "legal_name": "株式会社クレバリーホーム",
+      "is_existing": true
+    },
+    {
+      "company_key": "R005",
+      "uuid": "47ea4fd2-20eb-4e8f-8a91-89a49e6d3ac1",
+      "name": "タマホーム",
+      "legal_name": "タマホーム株式会社",
+      "is_existing": true
+    },
+    {
+      "company_key": "R006",
+      "uuid": "a1c21592-9383-4d95-9085-ebb532e59bca",
+      "name": "トヨタホーム",
+      "legal_name": "トヨタホーム株式会社",
+      "is_existing": true
+    },
+    {
+      "company_key": "R007",
+      "uuid": "0ea6160a-3b06-41f1-b14a-7c78b085522d",
+      "name": "パナソニック ホームズ",
+      "legal_name": "パナソニックホームズ株式会社",
+      "is_existing": true
+    },
+    {
+      "company_key": "R008",
+      "uuid": "587d4bb4-9c74-49bd-ae34-397f48a5e6f9",
+      "name": "ミサワホーム",
+      "legal_name": "ミサワホーム株式会社",
+      "is_existing": true
+    },
+    {
+      "company_key": "R009",
+      "uuid": "c22a4e5f-28dd-4b12-8d55-63822f6aa176",
+      "name": "ヤマダホームズ",
+      "legal_name": "株式会社ヤマダホームズ",
+      "is_existing": true
+    },
+    {
+      "company_key": "R010",
+      "uuid": "3c9ccc50-1475-472c-afcf-29a14c18d934",
+      "name": "ユニバーサルホーム",
+      "legal_name": "株式会社ユニバーサルホーム",
+      "is_existing": true
+    },
+    {
+      "company_key": "R011",
+      "uuid": "827578ff-9cc8-4eac-b8b1-c2ad5939f04a",
+      "name": "一条工務店",
+      "legal_name": "株式会社一条工務店",
+      "is_existing": true
+    },
+    {
+      "company_key": "R012",
+      "uuid": "5f33aa2e-0f38-4273-9449-2603f09b0d0b",
+      "name": "三井ホーム",
+      "legal_name": "三井ホーム株式会社",
+      "is_existing": true
+    },
+    {
+      "company_key": "R013",
+      "uuid": "7e469f49-a930-4c19-a83f-93bde0638893",
+      "name": "住友不動産",
+      "legal_name": "住友不動産株式会社",
+      "is_existing": true
+    },
+    {
+      "company_key": "R014",
+      "uuid": "19ebbda6-7f34-4b21-bedc-f7b4f905082c",
+      "name": "住友林業",
+      "legal_name": "住友林業株式会社",
+      "is_existing": true
+    },
+    {
+      "company_key": "R015",
+      "uuid": "21312d62-dc55-4f41-8ff1-df39894689f4",
+      "name": "大和ハウス工業",
+      "legal_name": "大和ハウス工業株式会社",
+      "is_existing": true
+    },
+    {
+      "company_key": "R016",
+      "uuid": "b402e8ae-ebbf-4d1c-b600-f3d3e3bc6727",
+      "name": "日本ハウスホールディングス",
+      "legal_name": "株式会社日本ハウスホールディングス",
+      "is_existing": true
+    },
+    {
+      "company_key": "R017",
+      "uuid": "8a03e4a9-4bb3-4677-955f-421c4a2afe6b",
+      "name": "ヘーベルハウス（旭化成ホームズ）",
+      "legal_name": "旭化成ホームズ株式会社",
+      "is_existing": true
+    },
+    {
+      "company_key": "R018",
+      "uuid": "ec303915-7944-48ae-8056-d582354f090e",
+      "name": "桧家住宅（ヒノキヤグループ）",
+      "legal_name": "株式会社ヒノキヤグループ",
+      "is_existing": true
+    },
+    {
+      "company_key": "R019",
+      "uuid": "789d099b-4f5c-4153-b9c6-aa26c6e24869",
+      "name": "積水ハウス",
+      "legal_name": "積水ハウス株式会社",
+      "is_existing": true
+    },
+    {
+      "company_key": "R020",
+      "uuid": "2505d84d-3179-4885-a231-ef0078eba459",
+      "name": "セキスイハイム（積水化学工業 住宅カンパニー）",
+      "legal_name": "積水化学工業株式会社",
+      "is_existing": true
+    }
+  ],
+  "companies_s": [
+    {
+      "company_key": "S015",
+      "uuid": "ceb68b05-c6e2-4852-b93e-c41fc0eed504",
+      "name": "住友不動産ハウジング株式会社",
+      "legal_name": "住友不動産ハウジング株式会社",
+      "is_existing": false,
+      "source_brand": "住友不動産の注文住宅"
+    },
+    {
+      "company_key": "S001",
+      "uuid": "b78399d9-f5ad-47bb-b8d4-a07cbe136c0c",
+      "name": "北海道セキスイハイム株式会社",
+      "legal_name": "北海道セキスイハイム株式会社",
+      "is_existing": false,
+      "source_brand": "セキスイハイム"
+    },
+    {
+      "company_key": "S002",
+      "uuid": "ac79b06f-2ab1-41ac-9005-42029160e06a",
+      "name": "セキスイハイム東北株式会社",
+      "legal_name": "セキスイハイム東北株式会社",
+      "is_existing": false,
+      "source_brand": "セキスイハイム"
+    },
+    {
+      "company_key": "S003",
+      "uuid": "67f489f2-2360-4c0c-a5e9-5be9f8ee357a",
+      "name": "東京セキスイハイム株式会社",
+      "legal_name": "東京セキスイハイム株式会社",
+      "is_existing": false,
+      "source_brand": "セキスイハイム"
+    },
+    {
+      "company_key": "S004",
+      "uuid": "b062c5de-700b-4db4-a0a8-b56e37a426bc",
+      "name": "茨城セキスイハイム株式会社",
+      "legal_name": "茨城セキスイハイム株式会社",
+      "is_existing": false,
+      "source_brand": "セキスイハイム"
+    },
+    {
+      "company_key": "S005",
+      "uuid": "59c8c012-9b8f-48ef-9040-5b71653fe800",
+      "name": "栃木セキスイハイム株式会社",
+      "legal_name": "栃木セキスイハイム株式会社",
+      "is_existing": false,
+      "source_brand": "セキスイハイム"
+    },
+    {
+      "company_key": "S006",
+      "uuid": "38eae2ea-b7a1-4c64-9212-3a61c1688817",
+      "name": "群馬セキスイハイム株式会社",
+      "legal_name": "群馬セキスイハイム株式会社",
+      "is_existing": false,
+      "source_brand": "セキスイハイム"
+    },
+    {
+      "company_key": "S007",
+      "uuid": "fe8bd96a-200c-4ad8-bfaf-5749cbd5c9b3",
+      "name": "セキスイハイム信越株式会社",
+      "legal_name": "セキスイハイム信越株式会社",
+      "is_existing": false,
+      "source_brand": "セキスイハイム"
+    },
+    {
+      "company_key": "S008",
+      "uuid": "04acb341-e9a0-4460-920f-4276855c6e53",
+      "name": "セキスイハイム東海株式会社",
+      "legal_name": "セキスイハイム東海株式会社",
+      "is_existing": false,
+      "source_brand": "セキスイハイム"
+    },
+    {
+      "company_key": "S009",
+      "uuid": "0cc3de23-9810-4761-82f0-334db477eb42",
+      "name": "セキスイハイム中部株式会社",
+      "legal_name": "セキスイハイム中部株式会社",
+      "is_existing": false,
+      "source_brand": "セキスイハイム"
+    },
+    {
+      "company_key": "S010",
+      "uuid": "15f061ca-d6fd-4c8e-adca-fa4727f4888b",
+      "name": "セキスイハイム近畿株式会社",
+      "legal_name": "セキスイハイム近畿株式会社",
+      "is_existing": false,
+      "source_brand": "セキスイハイム"
+    },
+    {
+      "company_key": "S011",
+      "uuid": "3bd5e9af-d4f0-42cf-b334-7f05494e9679",
+      "name": "セキスイハイム山陽株式会社",
+      "legal_name": "セキスイハイム山陽株式会社",
+      "is_existing": false,
+      "source_brand": "セキスイハイム"
+    },
+    {
+      "company_key": "S012",
+      "uuid": "97dfa5ef-8073-4986-9bdb-efdc0490b22d",
+      "name": "セキスイハイム中四国株式会社",
+      "legal_name": "セキスイハイム中四国株式会社",
+      "is_existing": false,
+      "source_brand": "セキスイハイム"
+    },
+    {
+      "company_key": "S013",
+      "uuid": "1ddbde0e-98c7-4c19-84cf-3eb0d3702cf2",
+      "name": "セキスイハイム東四国株式会社",
+      "legal_name": "セキスイハイム東四国株式会社",
+      "is_existing": false,
+      "source_brand": "セキスイハイム"
+    },
+    {
+      "company_key": "S014",
+      "uuid": "0e385c49-ca04-40d2-8776-26fdf3d27140",
+      "name": "セキスイハイム九州株式会社",
+      "legal_name": "セキスイハイム九州株式会社",
+      "is_existing": false,
+      "source_brand": "セキスイハイム"
+    },
+    {
+      "company_key": "S016",
+      "uuid": "b976a489-ff73-4acf-8e62-186866dfe039",
+      "name": "トヨタホーム東京株式会社",
+      "legal_name": "トヨタホーム東京株式会社",
+      "is_existing": false,
+      "source_brand": "トヨタホーム"
+    },
+    {
+      "company_key": "S017",
+      "uuid": "b7c20803-0486-429b-970c-5010bb1b5e81",
+      "name": "トヨタホーム名古屋株式会社",
+      "legal_name": "トヨタホーム名古屋株式会社",
+      "is_existing": false,
+      "source_brand": "トヨタホーム"
+    },
+    {
+      "company_key": "S018",
+      "uuid": "3f2c3e94-9b69-4528-a9b3-5a0e89b0e7ca",
+      "name": "トヨタホーム近畿株式会社",
+      "legal_name": "トヨタホーム近畿株式会社",
+      "is_existing": false,
+      "source_brand": "トヨタホーム"
+    },
+    {
+      "company_key": "S019",
+      "uuid": "3059e67e-5976-4a9d-9735-d7cb14009c0e",
+      "name": "トヨタホーム九州株式会社",
+      "legal_name": "トヨタホーム九州株式会社",
+      "is_existing": false,
+      "source_brand": "トヨタホーム"
+    },
+    {
+      "company_key": "S020",
+      "uuid": "0abedc3e-9ba3-4e3c-b5f0-60177ec055da",
+      "name": "トヨタホーム愛知株式会社",
+      "legal_name": "トヨタホーム愛知株式会社",
+      "is_existing": false,
+      "source_brand": "トヨタホーム"
+    },
+    {
+      "company_key": "S022",
+      "uuid": "acb475d7-f73a-4cfe-b15d-3cdf53aac7be",
+      "name": "パナソニック ホームズ多摩株式会社",
+      "legal_name": "パナソニック ホームズ多摩株式会社",
+      "is_existing": false,
+      "source_brand": "パナソニック ホームズ"
+    },
+    {
+      "company_key": "S023",
+      "uuid": "08d05fb3-6499-443c-90f0-d353ffa5d9a4",
+      "name": "パナソニック ホームズ大分株式会社",
+      "legal_name": "パナソニック ホームズ大分株式会社",
+      "is_existing": false,
+      "source_brand": "パナソニック ホームズ"
+    },
+    {
+      "company_key": "S024",
+      "uuid": "155555ce-4048-4241-b47d-57bbbaa1010f",
+      "name": "株式会社パナホーム兵庫",
+      "legal_name": "株式会社パナホーム兵庫",
+      "is_existing": false,
+      "source_brand": "パナソニック ホームズ"
+    },
+    {
+      "company_key": "S025",
+      "uuid": "89f4c382-c9c1-4e20-9f21-c75d27dcc37c",
+      "name": "株式会社パナホーム静岡",
+      "legal_name": "株式会社パナホーム静岡",
+      "is_existing": false,
+      "source_brand": "パナソニック ホームズ"
+    },
+    {
+      "company_key": "S026",
+      "uuid": "aa03b3ac-57f6-4831-bdbf-83b76a82df69",
+      "name": "パナソニック ホームズ京都株式会社",
+      "legal_name": "パナソニック ホームズ京都株式会社",
+      "is_existing": false,
+      "source_brand": "パナソニック ホームズ"
+    },
+    {
+      "company_key": "S027",
+      "uuid": "dcf9175d-f625-4007-ad57-46dbaf10fcee",
+      "name": "株式会社松栄パナホーム熊本",
+      "legal_name": "株式会社松栄パナホーム熊本",
+      "is_existing": false,
+      "source_brand": "パナソニック ホームズ"
+    },
+    {
+      "company_key": "S028",
+      "uuid": "c1d2fa9d-b113-48cf-adde-563272d1a446",
+      "name": "ミサワホーム北海道株式会社",
+      "legal_name": "ミサワホーム北海道株式会社",
+      "is_existing": false,
+      "source_brand": "ミサワホーム"
+    },
+    {
+      "company_key": "S029",
+      "uuid": "cd9ec621-5ca8-4d1f-86c4-b9b41b9372e7",
+      "name": "株式会社ミサワホーム静岡",
+      "legal_name": "株式会社ミサワホーム静岡",
+      "is_existing": false,
+      "source_brand": "ミサワホーム"
+    },
+    {
+      "company_key": "S030",
+      "uuid": "8bb46392-854e-467b-9365-64ff18b21caf",
+      "name": "ミサワホーム中国株式会社",
+      "legal_name": "ミサワホーム中国株式会社",
+      "is_existing": false,
+      "source_brand": "ミサワホーム"
+    },
+    {
+      "company_key": "S031",
+      "uuid": "98bc6bd7-ac83-4c92-ab2e-8628753604c0",
+      "name": "ミサワホーム九州株式会社",
+      "legal_name": "ミサワホーム九州株式会社",
+      "is_existing": false,
+      "source_brand": "ミサワホーム"
+    },
+    {
+      "company_key": "S032",
+      "uuid": "3056386c-862d-4f14-8604-2cf68a8795fe",
+      "name": "ミサワホーム近畿株式会社",
+      "legal_name": "ミサワホーム近畿株式会社",
+      "is_existing": false,
+      "source_brand": "ミサワホーム"
+    },
+    {
+      "company_key": "S033",
+      "uuid": "f94794ef-da65-4c3d-98be-de8276790a43",
+      "name": "栃木ミサワホーム株式会社",
+      "legal_name": "栃木ミサワホーム株式会社",
+      "is_existing": false,
+      "source_brand": "ミサワホーム"
+    },
+    {
+      "company_key": "S034",
+      "uuid": "0db09bf5-e638-4f26-af6b-4fe538414334",
+      "name": "ミサワホーム北越株式会社",
+      "legal_name": "ミサワホーム北越株式会社",
+      "is_existing": false,
+      "source_brand": "ミサワホーム"
+    },
+    {
+      "company_key": "S035",
+      "uuid": "ccef1515-5d9a-4b36-89eb-2dba5cda22c9",
+      "name": "ミサワホーム甲信株式会社",
+      "legal_name": "ミサワホーム甲信株式会社",
+      "is_existing": false,
+      "source_brand": "ミサワホーム"
+    },
+    {
+      "company_key": "S036",
+      "uuid": "7c74d6a4-87ca-4725-b3b1-6ce248f6cbd3",
+      "name": "東北ミサワホーム株式会社",
+      "legal_name": "東北ミサワホーム株式会社",
+      "is_existing": false,
+      "source_brand": "ミサワホーム"
+    },
+    {
+      "company_key": "S037",
+      "uuid": "3c554a54-bd53-4731-9074-872883ce1399",
+      "name": "北陸ミサワホーム株式会社",
+      "legal_name": "北陸ミサワホーム株式会社",
+      "is_existing": false,
+      "source_brand": "ミサワホーム"
+    },
+    {
+      "company_key": "S038",
+      "uuid": "975b5636-bc2c-46c4-9ece-fe4ff0d5d624",
+      "name": "旭化成不動産レジデンス株式会社",
+      "legal_name": "旭化成不動産レジデンス株式会社",
+      "is_existing": false,
+      "source_brand": "ヘーベルハウス"
+    },
+    {
+      "company_key": "S039",
+      "uuid": "a7c5f175-e3e2-4290-8cc0-297b66055976",
+      "name": "積水ハウス建設中国四国株式会社",
+      "legal_name": "積水ハウス建設中国四国株式会社",
+      "is_existing": false,
+      "source_brand": "積水ハウス"
+    },
+    {
+      "company_key": "S040",
+      "uuid": "65863070-46da-4bc7-837f-56c43122feb8",
+      "name": "積水ハウスGMパートナーズ株式会社",
+      "legal_name": "積水ハウスGMパートナーズ株式会社",
+      "is_existing": false,
+      "source_brand": "積水ハウス"
+    },
+    {
+      "company_key": "S041",
+      "uuid": "f5f29fcb-9b33-4955-be1f-83b6ed94efd9",
+      "name": "積水ハウスシャーメゾンPM東京株式会社",
+      "legal_name": "積水ハウスシャーメゾンPM東京株式会社",
+      "is_existing": false,
+      "source_brand": "積水ハウス"
+    },
+    {
+      "company_key": "S042",
+      "uuid": "78390984-aab5-46e5-a0a7-4de006991d22",
+      "name": "積水ハウスシャーメゾンPM中国四国株式会社",
+      "legal_name": "積水ハウスシャーメゾンPM中国四国株式会社",
+      "is_existing": false,
+      "source_brand": "積水ハウス"
+    },
+    {
+      "company_key": "S043",
+      "uuid": "0bfc701e-5a0f-4994-92b4-03b23da3366c",
+      "name": "積水ハウスリフォーム株式会社",
+      "legal_name": "積水ハウスリフォーム株式会社",
+      "is_existing": false,
+      "source_brand": "積水ハウス"
+    },
+    {
+      "company_key": "S044",
+      "uuid": "f113969f-c57d-4c25-a92a-71cb7412fbdc",
+      "name": "積水ハウス サポートプラス株式会社",
+      "legal_name": "積水ハウス サポートプラス株式会社",
+      "is_existing": false,
+      "source_brand": "積水ハウス"
+    },
+    {
+      "company_key": "S045",
+      "uuid": "e07f677a-6368-4022-bcdc-68e0af009622",
+      "name": "株式会社アローズ",
+      "legal_name": "株式会社アローズ",
+      "is_existing": false,
+      "source_brand": "ユニバーサルホーム"
+    },
+    {
+      "company_key": "S047",
+      "uuid": "76752110-a7f4-4384-9683-bda606739874",
+      "name": "有限会社神門組",
+      "legal_name": "有限会社神門組",
+      "is_existing": false,
+      "source_brand": "ユニバーサルホーム"
+    },
+    {
+      "company_key": "S048",
+      "uuid": "db3ec9c5-5774-4fcb-bedd-c545566aa088",
+      "name": "伊藤建設株式会社",
+      "legal_name": "伊藤建設株式会社",
+      "is_existing": false,
+      "source_brand": "アイフルホーム"
+    },
+    {
+      "company_key": "S049",
+      "uuid": "81c02e5c-b617-4f6b-9e54-6703b6c56467",
+      "name": "株式会社SAFE",
+      "legal_name": "株式会社SAFE",
+      "is_existing": false,
+      "source_brand": "アイフルホーム"
+    },
+    {
+      "company_key": "S050",
+      "uuid": "f3fe0215-a590-49f2-b2d3-e0cf200a7009",
+      "name": "株式会社AFC建託",
+      "legal_name": "株式会社AFC建託",
+      "is_existing": false,
+      "source_brand": "クレバリーホーム"
+    },
+    {
+      "company_key": "S051",
+      "uuid": "55fb550c-32a2-444c-bb55-b4570863635e",
+      "name": "ネクストライフ株式会社",
+      "legal_name": "ネクストライフ株式会社",
+      "is_existing": false,
+      "source_brand": "クレバリーホーム"
+    },
+    {
+      "company_key": "S052",
+      "uuid": "fab3757d-bb2c-49a3-b51f-cd990231a9be",
+      "name": "株式会社住生活研究所",
+      "legal_name": "株式会社住生活研究所",
+      "is_existing": false,
+      "source_brand": "クレバリーホーム"
+    }
+  ],
+  "brands": [
+    {
+      "brand_key": "B001",
+      "uuid": "a28a611e-20d4-4c89-8f78-b3aa93250ff7",
+      "name": "アイフルホーム",
+      "operator": "株式会社LIXIL住宅研究所"
+    },
+    {
+      "brand_key": "B002",
+      "uuid": "0cfb73b0-0d32-4e8d-94ce-25829ba77c60",
+      "name": "アイ工務店",
+      "operator": "株式会社アイ工務店"
+    },
+    {
+      "brand_key": "B003",
+      "uuid": "e33bcbd9-5071-40bc-8584-188fdfc56d98",
+      "name": "アキュラホーム",
+      "operator": "株式会社AQ Group"
+    },
+    {
+      "brand_key": "B004",
+      "uuid": "ec1d3145-7aa4-42ed-8740-77257d92c7cc",
+      "name": "クレバリーホーム",
+      "operator": "株式会社クレバリーホーム"
+    },
+    {
+      "brand_key": "B005",
+      "uuid": "5b508d0b-9c37-44ba-bb91-3872303b101a",
+      "name": "タマホーム",
+      "operator": "タマホーム株式会社"
+    },
+    {
+      "brand_key": "B006",
+      "uuid": "10a641ea-ff35-4624-a5be-50f911c815ef",
+      "name": "トヨタホーム",
+      "operator": "トヨタホーム株式会社"
+    },
+    {
+      "brand_key": "B007",
+      "uuid": "1bb91061-aa10-40b3-b232-b2ef85c36412",
+      "name": "パナソニック ホームズ",
+      "operator": "パナソニックホームズ株式会社"
+    },
+    {
+      "brand_key": "B008",
+      "uuid": "6738f5cb-f19a-4e54-b41d-d6939865a52e",
+      "name": "ミサワホーム",
+      "operator": "ミサワホーム株式会社"
+    },
+    {
+      "brand_key": "B009",
+      "uuid": "f3b27caa-7443-4efc-912e-84e73057f3d8",
+      "name": "ヤマダホームズ",
+      "operator": "株式会社ヤマダホームズ"
+    },
+    {
+      "brand_key": "B010",
+      "uuid": "03fa0c14-3069-44f6-9628-1a0e0fda6a79",
+      "name": "ユニバーサルホーム",
+      "operator": "株式会社ユニバーサルホーム"
+    },
+    {
+      "brand_key": "B011",
+      "uuid": "c4b4076b-dd7d-4095-8191-3ca3994cea51",
+      "name": "一条工務店",
+      "operator": "株式会社一条工務店"
+    },
+    {
+      "brand_key": "B012",
+      "uuid": "fcee66cf-ebf7-417e-81d1-ee7dba4ed1af",
+      "name": "三井ホーム",
+      "operator": "三井ホーム株式会社"
+    },
+    {
+      "brand_key": "B013",
+      "uuid": "1ae2021b-8508-4e09-b661-1d0de32e86f8",
+      "name": "住友不動産の注文住宅",
+      "operator": "住友不動産株式会社"
+    },
+    {
+      "brand_key": "B014",
+      "uuid": "6115bca8-57a3-4b30-89f4-c9593a751873",
+      "name": "住友林業（住友林業の家）",
+      "operator": "住友林業株式会社"
+    },
+    {
+      "brand_key": "B015",
+      "uuid": "c9872a12-0205-4092-af59-c3669f5d1a52",
+      "name": "ダイワハウス",
+      "operator": "大和ハウス工業株式会社"
+    },
+    {
+      "brand_key": "B016",
+      "uuid": "ff7742ac-6817-4e54-9efa-4272642e38d8",
+      "name": "日本ハウス",
+      "operator": "株式会社日本ハウスホールディングス"
+    },
+    {
+      "brand_key": "B017",
+      "uuid": "49ea8d4b-f76d-4d18-ac85-7d1d64c15d29",
+      "name": "ヘーベルハウス",
+      "operator": "旭化成ホームズ株式会社"
+    },
+    {
+      "brand_key": "B018",
+      "uuid": "322338ef-651c-493d-868b-c715cd392d09",
+      "name": "桧家住宅",
+      "operator": "株式会社ヒノキヤグループ"
+    },
+    {
+      "brand_key": "B019",
+      "uuid": "7d89e2fd-4670-4f8c-809d-572bbaabfa14",
+      "name": "積水ハウス",
+      "operator": "積水ハウス株式会社"
+    },
+    {
+      "brand_key": "B020",
+      "uuid": "d889f8f9-9fb2-409c-8611-e4d1864d983b",
+      "name": "セキスイハイム",
+      "operator": "積水化学工業株式会社（住宅カンパニー）"
+    }
+  ],
+  "excluded_s_keys": [
+    "S021",
+    "S046"
+  ],
+  "brand_name_normalize": {
+    "住友不動産（注文住宅）": "住友不動産の注文住宅"
+  },
+  "summary": {
+    "r_companies": 20,
+    "s_companies": 50,
+    "total_companies": 70,
+    "brands": 20,
+    "excluded_s_keys": 2
+  }
+}

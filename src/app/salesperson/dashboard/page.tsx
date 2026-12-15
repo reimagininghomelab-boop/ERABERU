@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
@@ -14,7 +14,17 @@ import type { Area } from 'react-easy-crop'
 // API 側（/api/ai/generate-own-intro）でも同様に停止している
 const AI_INTRO_PAUSED = true
 
-type Tab = 'reviews' | 'settings' | 'preview' | 'offers'
+type Tab = 'reviews' | 'settings' | 'preview' | 'offers' | 'company'
+
+type SavedAffiliationInfo = {
+  affiliationStatus: 'affiliated' | 'unaffiliated'
+  brandId: string | null
+  appBrandName: string | null
+  companyId: string | null
+  appCompanyName: string | null
+  applicationEmail: string | null
+  fcType: 'non_fc' | 'fc' | null
+}
 
 const PHASE_META = [
   { key: 'pre_contract', label: '契約前', badge: 'bg-teal-50 text-teal-600' },
@@ -58,8 +68,33 @@ export default function SalespersonDashboard() {
   const [offersList, setOffersList] = useState<any[]>([])
 
   const [visibilityUpdating, setVisibilityUpdating] = useState(false)
-  const [companyEmailSending, setCompanyEmailSending] = useState(false)
-  const [companyEmailMessage, setCompanyEmailMessage] = useState<{ ok: boolean; text: string } | null>(null)
+
+  // company タブ state
+  const [companyExpected, setCompanyExpected] = useState<Record<string, unknown> | null>(null)
+  const [savedAffiliationInfo, setSavedAffiliationInfo] = useState<SavedAffiliationInfo | null>(null)
+  const [compAffiliationStatus, setCompAffiliationStatus] = useState<'affiliated' | 'unaffiliated'>('affiliated')
+  const [compBrandId, setCompBrandId] = useState<string>('')
+  const [compAppBrandName, setCompAppBrandName] = useState<string>('')
+  const [compCompanyId, setCompCompanyId] = useState<string>('')
+  const [compAppCompanyName, setCompAppCompanyName] = useState<string>('')
+  const [compFcType, setCompFcType] = useState<'non_fc' | 'fc' | null>(null)
+  const [compFcTypeExplicitlySelected, setCompFcTypeExplicitlySelected] = useState(false)
+  const [compDepartment, setCompDepartment] = useState<string>('')
+  const [compEmailAccount, setCompEmailAccount] = useState<string>('')
+  const [compEmailDomain, setCompEmailDomain] = useState<string>('')
+  const [brands, setBrands] = useState<{ id: string; name: string }[]>([])
+  const [companyList, setCompanyList] = useState<{ id: string; name: string; domains: string[] }[]>([])
+  const [domainOptions, setDomainOptions] = useState<string[]>([])
+  const savedAffiliatedStateRef = useRef<{
+    compBrandId: string; compAppBrandName: string; compCompanyId: string; compAppCompanyName: string
+    compFcType: 'non_fc' | 'fc' | null; compFcTypeExplicitlySelected: boolean; compDepartment: string
+    compEmailAccount: string; compEmailDomain: string; domainOptions: string[]
+    companyList: { id: string; name: string; domains: string[] }[]
+  } | null>(null)
+  const [companySaving, setCompanySaving] = useState(false)
+  const [companySaveMsg, setCompanySaveMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [compEmailSending, setCompEmailSending] = useState(false)
+  const [compEmailSendMsg, setCompEmailSendMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   // settings form state
   const [form, setForm] = useState<any>({})
@@ -88,7 +123,7 @@ export default function SalespersonDashboard() {
     // URL パラメータで初期タブを指定可能（例: ?tab=offers）
     if (typeof window !== 'undefined') {
       const p = new URLSearchParams(window.location.search).get('tab')
-      if (p === 'offers' || p === 'settings' || p === 'preview') setTab(p as Tab)
+      if (p === 'offers' || p === 'settings' || p === 'preview' || p === 'company') setTab(p as Tab)
     }
   }, [])
 
@@ -106,6 +141,73 @@ export default function SalespersonDashboard() {
       if (!own) { router.replace('/'); return }
 
       setProfile(own)
+
+      // company タブ初期化
+      const affSt: 'affiliated' | 'unaffiliated' = own.affiliation_status === 'unaffiliated' ? 'unaffiliated' : 'affiliated'
+      setCompAffiliationStatus(affSt)
+      setCompBrandId(own.brand_id ?? '')
+      setCompAppBrandName(own.application_brand_name ?? '')
+      setCompCompanyId(own.company_id ?? '')
+      setCompAppCompanyName(own.application_company_name ?? '')
+      setCompFcType((own.application_fc_type as 'non_fc' | 'fc' | null) ?? null)
+      setCompFcTypeExplicitlySelected(false)
+      setCompDepartment(own.department ?? '')
+      const savedEmail = own.application_email ?? ''
+      const atIdx = savedEmail.lastIndexOf('@')
+      setCompEmailAccount(atIdx > 0 ? savedEmail.substring(0, atIdx) : savedEmail)
+      setCompEmailDomain(atIdx > 0 ? savedEmail.substring(atIdx + 1) : '')
+      setCompanyExpected({
+        status: own.status,
+        affiliation_status: own.affiliation_status ?? null,
+        brand_id: own.brand_id ?? null,
+        application_brand_name: own.application_brand_name ?? null,
+        company_id: own.company_id ?? null,
+        application_company_name: own.application_company_name ?? null,
+        application_email: own.application_email ?? null,
+        application_fc_type: own.application_fc_type ?? null,
+        department: own.department ?? null,
+        company_email_verified_at: own.company_email_verified_at ?? null,
+        is_verified: own.is_verified ?? null,
+      })
+      setSavedAffiliationInfo({
+        affiliationStatus: affSt,
+        brandId: own.brand_id ?? null,
+        appBrandName: own.application_brand_name ?? null,
+        companyId: own.company_id ?? null,
+        appCompanyName: own.application_company_name ?? null,
+        applicationEmail: own.application_email ?? null,
+        fcType: (own.application_fc_type as 'non_fc' | 'fc' | null) ?? null,
+      })
+
+      // ブランド一覧
+      const { data: brandsData } = await supabase.from('brands').select('id, name').order('name')
+      if (brandsData) setBrands(brandsData as { id: string; name: string }[])
+
+      // 既存ブランドがある場合、そのブランドの法人一覧を読み込む
+      if (own.brand_id) {
+        const { data: cbData } = await supabase
+          .from('company_brands')
+          .select('companies(id, name, domains)')
+          .eq('brand_id', own.brand_id)
+        if (cbData) {
+          const compListRaw = (cbData as any[])
+            .map((cb) => cb.companies)
+            .filter(Boolean)
+            .filter((c: any, i: number, arr: any[]) => arr.findIndex((x: any) => x.id === c.id) === i)
+            .sort((a: any, b: any) => (a.name as string).localeCompare(b.name as string, 'ja'))
+          setCompanyList(compListRaw)
+        }
+      }
+
+      // 既存法人がある場合、そのドメイン一覧を読み込む
+      if (own.company_id) {
+        const { data: compData } = await supabase
+          .from('companies').select('domains').eq('id', own.company_id).maybeSingle()
+        if (compData?.domains) {
+          setDomainOptions(compData.domains as string[])
+        }
+      }
+
       const ownPath = own.profile_image_url ?? null
       setImagePath(ownPath)
       if (ownPath) {
@@ -122,8 +224,6 @@ export default function SalespersonDashboard() {
         given_name: own.given_name ?? '',
         family_name_kana: own.family_name_kana ?? '',
         given_name_kana: own.given_name_kana ?? '',
-        company_name: own.company_name ?? '',
-        department: own.department ?? '',
         bio: own.bio ?? '',
         core_city: coreCity,
         contract_count: own.contract_count ?? '',
@@ -186,20 +286,237 @@ export default function SalespersonDashboard() {
     setQrReissuing(false)
   }
 
-  const handleResendCompanyEmail = async () => {
-    if (companyEmailSending) return
-    setCompanyEmailSending(true)
-    setCompanyEmailMessage(null)
+  const handleCompAffiliationChange = (status: 'affiliated' | 'unaffiliated') => {
+    setCompAffiliationStatus(status)
+    if (status === 'unaffiliated') {
+      savedAffiliatedStateRef.current = {
+        compBrandId, compAppBrandName, compCompanyId, compAppCompanyName,
+        compFcType, compFcTypeExplicitlySelected, compDepartment,
+        compEmailAccount, compEmailDomain, domainOptions, companyList,
+      }
+      setCompBrandId('')
+      setCompAppBrandName('')
+      setCompCompanyId('')
+      setCompAppCompanyName('')
+      setCompFcType(null)
+      setCompFcTypeExplicitlySelected(false)
+      setCompDepartment('')
+      setCompEmailAccount('')
+      setCompEmailDomain('')
+      setDomainOptions([])
+      setCompanyList([])
+    } else {
+      const saved = savedAffiliatedStateRef.current
+      if (saved) {
+        setCompBrandId(saved.compBrandId)
+        setCompAppBrandName(saved.compAppBrandName)
+        setCompCompanyId(saved.compCompanyId)
+        setCompAppCompanyName(saved.compAppCompanyName)
+        setCompFcType(saved.compFcType)
+        setCompFcTypeExplicitlySelected(saved.compFcTypeExplicitlySelected)
+        setCompDepartment(saved.compDepartment)
+        setCompEmailAccount(saved.compEmailAccount)
+        setCompEmailDomain(saved.compEmailDomain)
+        setDomainOptions(saved.domainOptions)
+        setCompanyList(saved.companyList)
+        savedAffiliatedStateRef.current = null
+      }
+    }
+  }
+
+  const handleCompBrandChange = async (newBrandId: string) => {
+    setCompBrandId(newBrandId)
+    setCompAppBrandName('')
+    setCompCompanyId('')
+    setCompAppCompanyName('')
+    setCompFcType(null)
+    setCompFcTypeExplicitlySelected(false)
+    setDomainOptions([])
+    if (newBrandId && newBrandId !== '__other__') {
+      const supabase = createClient()
+      const { data } = await supabase
+        .from('company_brands')
+        .select('companies(id, name, domains)')
+        .eq('brand_id', newBrandId)
+      if (data) {
+        const list = (data as any[])
+          .map((cb) => cb.companies)
+          .filter(Boolean)
+          .filter((c: any, i: number, arr: any[]) => arr.findIndex((x: any) => x.id === c.id) === i)
+          .sort((a: any, b: any) => (a.name as string).localeCompare(b.name as string, 'ja'))
+        setCompanyList(list)
+      }
+    } else {
+      setCompanyList([])
+    }
+  }
+
+  const handleCompCompanyChange = async (newCompanyId: string) => {
+    setCompCompanyId(newCompanyId)
+    setCompAppCompanyName('')
+    setCompFcType(null)
+    setCompFcTypeExplicitlySelected(false)
+    setDomainOptions([])
+    setCompEmailDomain('')
+    if (newCompanyId && newCompanyId !== '__other__') {
+      const supabase = createClient()
+      const { data: compData } = await supabase
+        .from('companies').select('domains').eq('id', newCompanyId).maybeSingle()
+      if (compData?.domains) {
+        const doms = compData.domains as string[]
+        setDomainOptions(doms)
+        if (doms.length === 1) setCompEmailDomain(doms[0])
+      }
+    }
+  }
+
+  const handleResendCompanyEmailInTab = async () => {
+    if (compEmailSending) return
+    setCompEmailSending(true)
+    setCompEmailSendMsg(null)
     try {
       const res = await fetch('/api/salesperson/company-email/send', { method: 'POST' })
-      const data = await res.json() as { ok?: boolean; error?: string }
-      setCompanyEmailMessage(res.ok && data.ok
-        ? { ok: true, text: '確認メールを送りました。メール内のリンクを開き、ボタンを押すと確認が完了します（有効期限24時間）。' }
+      const data = await res.json() as { ok?: boolean; error?: string; delivery?: string }
+      const mockNote = data.delivery === 'mock' ? '（開発環境：メールは実際には送信されていません）' : ''
+      setCompEmailSendMsg(res.ok && data.ok
+        ? { ok: true, text: `確認メールを送りました${mockNote}。メール内のリンクを開き、ボタンを押すと確認が完了します。` }
         : { ok: false, text: data.error ?? '確認メールを送信できませんでした。' })
     } catch {
-      setCompanyEmailMessage({ ok: false, text: '通信に失敗しました。時間をおいて再度お試しください。' })
+      setCompEmailSendMsg({ ok: false, text: '通信に失敗しました。時間をおいて再度お試しください。' })
     }
-    setCompanyEmailSending(false)
+    setCompEmailSending(false)
+  }
+
+  const handleSaveCompany = async () => {
+    if (companySaving || !companyExpected) return
+    setCompanySaveMsg(null)
+
+    const isUnaffiliated = compAffiliationStatus === 'unaffiliated'
+    const resolvedBrandId = isUnaffiliated ? null : (compBrandId && compBrandId !== '__other__' ? compBrandId : null)
+    const resolvedAppBrandName = isUnaffiliated ? null : (compBrandId === '__other__' ? compAppBrandName.trim() || null : null)
+    const resolvedCompanyId = isUnaffiliated ? null : (compCompanyId && compCompanyId !== '__other__' ? compCompanyId : null)
+    const resolvedAppCompanyName = isUnaffiliated ? null : (compCompanyId === '__other__' ? compAppCompanyName.trim() || null : null)
+    const effectiveDomain = domainOptions.length === 1 ? domainOptions[0] : compEmailDomain
+    const resolvedEmail = isUnaffiliated ? null : (compEmailAccount.trim() ? `${compEmailAccount.trim()}@${effectiveDomain}` : null)
+
+    const affiliationValuesChanged = savedAffiliationInfo !== null && (
+      compAffiliationStatus !== savedAffiliationInfo.affiliationStatus ||
+      resolvedBrandId !== savedAffiliationInfo.brandId ||
+      resolvedAppBrandName !== savedAffiliationInfo.appBrandName ||
+      resolvedCompanyId !== savedAffiliationInfo.companyId ||
+      resolvedAppCompanyName !== savedAffiliationInfo.appCompanyName ||
+      resolvedEmail !== savedAffiliationInfo.applicationEmail
+    )
+    const sendAffiliation = affiliationValuesChanged || compFcTypeExplicitlySelected
+
+    // 認証リセット警告（active → pending への遷移が発生する場合）
+    if (affiliationValuesChanged && companyExpected.status === 'active') {
+      if (!window.confirm('所属情報を変更すると、プロフィールが審査待ち（非公開）に戻り、企業認証がリセットされます。続けますか？')) return
+    }
+
+    const body: Record<string, unknown> = { expected: companyExpected }
+
+    // department（変更がある場合のみ含める）
+    const newDept = isUnaffiliated ? null : (compDepartment.trim() || null)
+    if (newDept !== ((companyExpected.department as string | null) ?? null)) {
+      body.department = newDept
+    }
+
+    // affiliation
+    if (sendAffiliation) {
+      if (isUnaffiliated) {
+        body.affiliation = { affiliation_status: 'unaffiliated' }
+      } else {
+        const aff: Record<string, unknown> = {
+          affiliation_status: 'affiliated',
+          company_email: resolvedEmail,
+        }
+        if (resolvedCompanyId) {
+          aff.company_id = resolvedCompanyId
+        } else {
+          aff.company_id = '__other__'
+          if (resolvedAppCompanyName) aff.application_company_name = resolvedAppCompanyName
+        }
+        if (resolvedBrandId) {
+          aff.brand_id = resolvedBrandId
+        } else if (resolvedAppBrandName) {
+          aff.brand_id = resolvedBrandId
+          aff.application_brand_name = resolvedAppBrandName
+        }
+        if (compFcType && (affiliationValuesChanged || compFcTypeExplicitlySelected)) {
+          aff.application_fc_type = compFcType
+        }
+        body.affiliation = aff
+      }
+    }
+
+    if (!sendAffiliation && !('department' in body)) {
+      setCompanySaveMsg({ ok: false, text: '変更がありません' })
+      return
+    }
+
+    setCompanySaving(true)
+    try {
+      const res = await fetch('/api/salesperson/company-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const data = await res.json() as {
+        ok?: boolean; error?: string; status?: string
+        affiliationChanged?: boolean; needsEmailVerification?: boolean
+        verificationState?: string; profile?: Record<string, unknown>; updated?: boolean
+        company_name?: string | null
+      }
+      if (!res.ok || !data.ok) {
+        setCompanySaveMsg({ ok: false, text: data.error ?? '保存に失敗しました' })
+        return
+      }
+      if (data.profile) {
+        setCompanyExpected(data.profile)
+        setSavedAffiliationInfo({
+          affiliationStatus: (data.profile.affiliation_status as 'affiliated' | 'unaffiliated') ?? 'affiliated',
+          brandId: (data.profile.brand_id as string | null) ?? null,
+          appBrandName: (data.profile.application_brand_name as string | null) ?? null,
+          companyId: (data.profile.company_id as string | null) ?? null,
+          appCompanyName: (data.profile.application_company_name as string | null) ?? null,
+          applicationEmail: (data.profile.application_email as string | null) ?? null,
+          fcType: (data.profile.application_fc_type as 'non_fc' | 'fc' | null) ?? null,
+        })
+        setCompFcTypeExplicitlySelected(false)
+        savedAffiliatedStateRef.current = null
+        setProfile((prev: any) => ({
+          ...prev,
+          status: data.status ?? prev.status,
+          company_email_verified_at: data.profile!.company_email_verified_at,
+          is_verified: data.profile!.is_verified,
+          affiliation_status: data.profile!.affiliation_status,
+          application_email: data.profile!.application_email,
+          department: data.profile!.department,
+          company_name: data.company_name !== undefined ? data.company_name : prev.company_name,
+        }))
+      }
+      if (data.needsEmailVerification) {
+        setCompEmailSending(true)
+        const sendRes = await fetch('/api/salesperson/company-email/send', { method: 'POST' })
+        const sendData = await sendRes.json() as { ok?: boolean; error?: string; delivery?: string }
+        setCompEmailSending(false)
+        const mockNote = sendData.delivery === 'mock' ? '（開発環境）' : ''
+        if (sendRes.ok && sendData.ok) {
+          setCompanySaveMsg({ ok: true, text: `保存しました。会社メールアドレスに確認メールを送りました${mockNote}。` })
+        } else {
+          setCompanySaveMsg({ ok: true, text: `保存しました。確認メールの送信に失敗しましたが、保存は完了しています。「確認メールを再送する」から再送してください。` })
+        }
+      } else {
+        const msg = data.updated ? '保存しました' : '変更はありませんでした'
+        setCompanySaveMsg({ ok: true, text: msg })
+        setTimeout(() => setCompanySaveMsg((m) => (m?.text === msg ? null : m)), 3000)
+      }
+    } catch {
+      setCompanySaveMsg({ ok: false, text: '通信に失敗しました。時間をおいて再度お試しください。' })
+    } finally {
+      setCompanySaving(false)
+    }
   }
 
   const handleCopyQrUrl = async () => {
@@ -304,11 +621,11 @@ export default function SalespersonDashboard() {
     setSaving(true)
     const supabase = createClient()
     // real_name / name_initials は送らない（DB トリガーが姓名・フリガナから設定する）
+    // department は company タブで管理するためここでは送らない
     const { error } = await supabase.from('salesperson_profiles').update({
       family_name: familyName,
       given_name: givenName,
       ...(kanaPayload ?? {}),
-      department: form.department || null,
       bio: form.bio || null,
       area_prefecture: corePrefecture || null,
       core_city: form.core_city || null,
@@ -417,13 +734,22 @@ export default function SalespersonDashboard() {
       <div className="max-w-2xl mx-auto px-6 py-8 space-y-4">
 
         {/* ステータスバナー（会社メールの確認状態は company_email_verified_at で判定する。is_verified はドメイン一致のみを表す） */}
-        {profile.status === 'pending' && !hasCompanyEmailColumn && (
+        {profile.affiliation_status === 'unaffiliated' && (
+          <div className="bg-stone-100 border border-stone-200 rounded-2xl px-5 py-4">
+            <p className="text-sm font-semibold text-stone-600">現在、プロフィールは公開されません</p>
+            <p className="text-xs text-stone-500 mt-0.5 leading-relaxed">
+              無所属として登録されているため、プロフィールは公開されません。QRコードからの口コミ受付は引き続き可能です。
+              所属会社に就職・転職した場合は、<button onClick={() => setTab('company')} className="underline text-stone-600 hover:text-stone-800">会社情報設定</button>から所属情報を更新してください。
+            </p>
+          </div>
+        )}
+        {profile.status === 'pending' && !hasCompanyEmailColumn && profile.affiliation_status !== 'unaffiliated' && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4">
             <p className="text-sm font-semibold text-amber-700">運営の確認待ちです</p>
             <p className="text-xs text-amber-600 mt-0.5">プロフィールは運営の確認後に公開されます</p>
           </div>
         )}
-        {profile.status === 'pending' && hasCompanyEmailColumn && !companyEmailVerified && (
+        {profile.status === 'pending' && hasCompanyEmailColumn && !companyEmailVerified && profile.affiliation_status !== 'unaffiliated' && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4">
             <p className="text-sm font-semibold text-amber-700">会社メールアドレスの確認が必要です</p>
             {profile.application_email ? (
@@ -434,12 +760,12 @@ export default function SalespersonDashboard() {
               </p>
             ) : (
               <p className="text-xs text-amber-700 mt-0.5 leading-relaxed">
-                会社メールアドレスが登録されていません。<Link href="/salesperson/register" className="underline">登録画面</Link>から会社メールアドレスを入力してください。
+                会社メールアドレスが登録されていません。<button onClick={() => setTab('company')} className="underline text-amber-700 hover:text-amber-900">会社情報設定</button>から会社メールアドレスを入力してください。
               </p>
             )}
           </div>
         )}
-        {profile.status === 'pending' && hasCompanyEmailColumn && companyEmailVerified && (
+        {profile.status === 'pending' && hasCompanyEmailColumn && companyEmailVerified && profile.affiliation_status !== 'unaffiliated' && (
           <div className="bg-blue-50 border border-blue-200 rounded-2xl px-5 py-4">
             <p className="text-sm font-semibold text-blue-700">運営の確認待ちです</p>
             <p className="text-xs text-blue-700 mt-0.5 leading-relaxed">
@@ -469,37 +795,7 @@ export default function SalespersonDashboard() {
           </div>
         )}
 
-        {/* 会社メールの確認（migration 適用前は列が無いため表示しない）。pending の案内は上のバナーで行う */}
-        {hasCompanyEmailColumn && (
-          <div className="bg-white rounded-2xl border border-stone-200 px-5 py-4">
-            <p className="text-xs text-gray-400 mb-0.5">会社メールアドレス</p>
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <p className="text-sm font-medium text-gray-700 break-all">{profile.application_email ?? '未登録'}</p>
-              {companyEmailVerified
-                ? <span className="text-xs bg-green-100 text-green-700 font-medium px-3 py-1 rounded-full">確認済み</span>
-                : <span className="text-xs bg-amber-100 text-amber-700 font-medium px-3 py-1 rounded-full">未確認</span>}
-            </div>
-            {!companyEmailVerified && profile.application_email && (
-              <>
-                {profile.status !== 'pending' && (
-                  <p className="text-xs text-gray-500 mt-2 leading-relaxed">
-                    会社メールアドレスを確認すると、所属会社の登録ドメインとの一致が判定されます。
-                  </p>
-                )}
-                {companyEmailMessage && (
-                  <p className={`text-xs mt-2 ${companyEmailMessage.ok ? 'text-green-700' : 'text-red-500'}`}>{companyEmailMessage.text}</p>
-                )}
-                <button
-                  onClick={handleResendCompanyEmail}
-                  disabled={companyEmailSending}
-                  className="mt-3 text-xs px-3 py-1.5 rounded-lg border border-teal-400 text-teal-600 hover:bg-teal-50 disabled:opacity-50 transition font-medium"
-                >
-                  {companyEmailSending ? '送信中...' : '確認メールを再送する'}
-                </button>
-              </>
-            )}
-          </div>
-        )}
+        {/* 会社情報・メール確認は会社情報設定タブで管理 */}
 
         {/* ヘッダー */}
         <div className="bg-stone-50 rounded-2xl shadow-sm border border-stone-200 px-6 py-5 flex items-center justify-between gap-3">
@@ -534,6 +830,7 @@ export default function SalespersonDashboard() {
             { key: 'reviews', label: '口コミ管理' },
             { key: 'offers', label: `相談リクエスト${offersList.filter(o => o.status === 'new').length > 0 ? ` (${offersList.filter(o => o.status === 'new').length})` : ''}` },
             { key: 'settings', label: 'プロフィール設定' },
+            { key: 'company', label: '会社情報設定' },
             { key: 'preview', label: '施主プレビュー' },
           ] as { key: Tab; label: string }[]).map((t) => (
             <button
@@ -739,25 +1036,7 @@ export default function SalespersonDashboard() {
               )}
             </div>
 
-            {/* 会社・部署 */}
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">会社名</label>
-              <input
-                value={form.company_name}
-                readOnly
-                className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-stone-100 text-gray-500 cursor-not-allowed focus:outline-none"
-              />
-              <p className="text-xs text-gray-400 mt-1">会社の変更は運営へお問い合わせください</p>
-            </div>
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">所属・部署（任意）</label>
-              <input
-                value={form.department}
-                onChange={(e) => setForm((p: any) => ({ ...p, department: e.target.value }))}
-                className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-300"
-                placeholder="住宅営業部"
-              />
-            </div>
+            {/* 会社情報・部署は会社情報設定タブで管理 */}
 
             {/* 自己紹介 */}
             <div>
@@ -1020,6 +1299,235 @@ export default function SalespersonDashboard() {
                   </div>
                 </div>
               ))
+            )}
+          </div>
+        )}
+
+        {/* ===== 会社情報設定タブ ===== */}
+        {tab === 'company' && (
+          <div className="bg-stone-50 rounded-2xl shadow-sm border border-stone-200 p-6 space-y-6">
+            {(['suspended', 'rejected'] as string[]).includes(profile.status) && (
+              <p className="text-xs text-gray-500 bg-gray-100 rounded-xl px-4 py-3">
+                現在のステータスでは会社情報を編集できません。
+              </p>
+            )}
+
+            {/* 所属状況 */}
+            <div>
+              <label className="text-xs text-gray-500 mb-2 block font-medium">所属状況</label>
+              <div className="flex gap-4">
+                {(['affiliated', 'unaffiliated'] as const).map((v) => (
+                  <label key={v} className="flex items-center gap-2 text-sm cursor-pointer">
+                    <input
+                      type="radio"
+                      name="compAffiliationStatus"
+                      value={v}
+                      checked={compAffiliationStatus === v}
+                      onChange={() => handleCompAffiliationChange(v)}
+                      disabled={(['suspended', 'rejected'] as string[]).includes(profile.status)}
+                      className="accent-teal-500"
+                    />
+                    {v === 'affiliated' ? '在籍中' : '無所属'}
+                  </label>
+                ))}
+              </div>
+              {compAffiliationStatus === 'unaffiliated' && (
+                <p className="text-xs text-stone-500 mt-1.5 leading-relaxed">
+                  無所属の場合、プロフィールは公開されません。QRコードからの口コミ受付は引き続き可能です。
+                </p>
+              )}
+            </div>
+
+            {compAffiliationStatus === 'affiliated' && (
+              <>
+                {/* 住宅ブランド */}
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block font-medium">住宅ブランド</label>
+                  <select
+                    value={compBrandId}
+                    onChange={(e) => handleCompBrandChange(e.target.value)}
+                    disabled={(['suspended', 'rejected'] as string[]).includes(profile.status)}
+                    className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:bg-stone-100 disabled:text-gray-500"
+                  >
+                    <option value="">-- 選択してください --</option>
+                    {brands.map((b) => (
+                      <option key={b.id} value={b.id}>{b.name}</option>
+                    ))}
+                    <option value="__other__">その他・未登録ブランド</option>
+                  </select>
+                  {compBrandId === '__other__' && (
+                    <input
+                      value={compAppBrandName}
+                      onChange={(e) => setCompAppBrandName(e.target.value)}
+                      disabled={(['suspended', 'rejected'] as string[]).includes(profile.status)}
+                      className="mt-1.5 w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:bg-stone-100"
+                      placeholder="ブランド名を入力"
+                    />
+                  )}
+                </div>
+
+                {/* 所属法人 */}
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block font-medium">所属法人</label>
+                  <select
+                    value={compCompanyId}
+                    onChange={(e) => handleCompCompanyChange(e.target.value)}
+                    disabled={(['suspended', 'rejected'] as string[]).includes(profile.status)}
+                    className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:bg-stone-100 disabled:text-gray-500"
+                  >
+                    <option value="">-- 選択してください --</option>
+                    {companyList.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                    <option value="__other__">その他・未登録法人</option>
+                  </select>
+                  {compCompanyId === '__other__' && (
+                    <input
+                      value={compAppCompanyName}
+                      onChange={(e) => setCompAppCompanyName(e.target.value)}
+                      disabled={(['suspended', 'rejected'] as string[]).includes(profile.status)}
+                      className="mt-1.5 w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:bg-stone-100"
+                      placeholder="法人名を入力"
+                    />
+                  )}
+                </div>
+
+                {/* FC区分 */}
+                <div>
+                  <label className="text-xs text-gray-500 mb-2 block font-medium">勤務先の運営形態（FC区分）</label>
+                  <div className="flex gap-4">
+                    {([{ v: 'non_fc', label: '直営・グループ会社' }, { v: 'fc', label: 'FC加盟店' }] as const).map(({ v, label }) => (
+                      <label key={v} className="flex items-center gap-2 text-sm cursor-pointer">
+                        <input
+                          type="radio"
+                          name="compFcType"
+                          value={v}
+                          checked={compFcType === v}
+                          onChange={() => { setCompFcType(v); setCompFcTypeExplicitlySelected(true) }}
+                          disabled={(['suspended', 'rejected'] as string[]).includes(profile.status)}
+                          className="accent-teal-500"
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 所属詳細・部署 */}
+                <div>
+                  <label className="text-xs text-gray-500 mb-1 block font-medium">所属詳細・部署（任意）</label>
+                  <input
+                    value={compDepartment}
+                    onChange={(e) => setCompDepartment(e.target.value)}
+                    disabled={(['suspended', 'rejected'] as string[]).includes(profile.status)}
+                    className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:bg-stone-100 disabled:text-gray-500"
+                    placeholder="住宅営業部"
+                  />
+                </div>
+
+                {/* 会社メールアドレス */}
+                {hasCompanyEmailColumn && (
+                  <div>
+                    <label className="text-xs text-gray-500 mb-1 block font-medium">会社メールアドレス</label>
+                    <div className="flex flex-col sm:flex-row items-stretch gap-1.5">
+                      <div className="flex items-stretch gap-1.5 sm:flex-[3]">
+                        <input
+                          value={compEmailAccount}
+                          onChange={(e) => setCompEmailAccount(e.target.value)}
+                          disabled={(['suspended', 'rejected'] as string[]).includes(profile.status)}
+                          className="flex-1 min-w-0 border border-stone-200 rounded-xl px-4 py-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:bg-stone-100 disabled:text-gray-500"
+                          placeholder="taro.yamada"
+                        />
+                        <span className="flex items-center text-stone-500 font-medium flex-shrink-0">@</span>
+                      </div>
+                      <div className="flex-1 min-w-0 sm:flex-[2]">
+                        {domainOptions.length === 0 && (
+                          <input
+                            value={compEmailDomain}
+                            onChange={(e) => setCompEmailDomain(e.target.value)}
+                            disabled={(['suspended', 'rejected'] as string[]).includes(profile.status)}
+                            className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:bg-stone-100 disabled:text-gray-500"
+                            placeholder="example.co.jp"
+                          />
+                        )}
+                        {domainOptions.length === 1 && (
+                          <div className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-stone-100 text-gray-500 cursor-not-allowed">
+                            {domainOptions[0]}
+                          </div>
+                        )}
+                        {domainOptions.length > 1 && (
+                          <select
+                            value={compEmailDomain}
+                            onChange={(e) => setCompEmailDomain(e.target.value)}
+                            disabled={(['suspended', 'rejected'] as string[]).includes(profile.status)}
+                            className="w-full border border-stone-200 rounded-xl px-4 py-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:bg-stone-100 disabled:text-gray-500"
+                          >
+                            <option value="">-- ドメインを選択 --</option>
+                            {domainOptions.map((d: string) => (
+                              <option key={d} value={d}>{d}</option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-xs text-gray-400 mt-1 leading-relaxed">
+                      所属会社の登録ドメインと一致し、メールアドレスの確認が完了すると企業認証（ドメイン一致）になります。
+                    </p>
+                  </div>
+                )}
+
+                {/* 企業認証状態 */}
+                {hasCompanyEmailColumn && (
+                  <div>
+                    <label className="text-xs text-gray-500 mb-1 block font-medium">企業認証状態</label>
+                    {!profile.application_email ? (
+                      <p className="text-sm text-stone-500">会社メールアドレス未登録</p>
+                    ) : !companyEmailVerified ? (
+                      <div>
+                        <span className="inline-block text-xs bg-amber-100 text-amber-700 font-medium px-3 py-1 rounded-full">メール未確認</span>
+                        <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
+                          会社メールアドレスに届いた確認メールのリンクを開き、ボタンを押してください。
+                        </p>
+                        {compEmailSendMsg && (
+                          <p className={`text-xs mt-1.5 ${compEmailSendMsg.ok ? 'text-green-700' : 'text-red-500'}`}>{compEmailSendMsg.text}</p>
+                        )}
+                        <button
+                          onClick={handleResendCompanyEmailInTab}
+                          disabled={compEmailSending}
+                          className="mt-2 text-xs px-3 py-1.5 rounded-lg border border-teal-400 text-teal-600 hover:bg-teal-50 disabled:opacity-50 transition font-medium"
+                        >
+                          {compEmailSending ? '送信中...' : '確認メールを再送する'}
+                        </button>
+                      </div>
+                    ) : profile.is_verified ? (
+                      <span className="inline-block text-xs bg-green-100 text-green-700 font-medium px-3 py-1 rounded-full">会社ドメイン一致</span>
+                    ) : (
+                      <div>
+                        <span className="inline-block text-xs bg-blue-100 text-blue-700 font-medium px-3 py-1 rounded-full">運営確認待ち</span>
+                        <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
+                          会社メールアドレスの確認は完了しています。所属会社の登録ドメインとの一致が確認できなかったため、運営が所属を確認してから公開します。
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* 保存ボタン */}
+            {!(['suspended', 'rejected'] as string[]).includes(profile.status) && (
+              <div className="pt-2">
+                {companySaveMsg && (
+                  <p className={`text-xs mb-3 ${companySaveMsg.ok ? 'text-green-700' : 'text-red-500'}`}>{companySaveMsg.text}</p>
+                )}
+                <button
+                  onClick={handleSaveCompany}
+                  disabled={companySaving}
+                  className="w-full bg-teal-500 hover:bg-teal-600 disabled:opacity-50 text-white text-sm font-medium py-3 rounded-xl transition"
+                >
+                  {companySaving ? '保存中...' : '会社情報を保存する'}
+                </button>
+              </div>
             )}
           </div>
         )}

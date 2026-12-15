@@ -1,0 +1,1158 @@
+{
+  "generated_at": "2026-12-08T06:13:16.564Z",
+  "update_existing": [
+    {
+      "id": "bf13b99a-fa86-479c-aeca-8ebb19ea602d",
+      "company_key": "R001",
+      "name": "アイフルホーム（運営: 株式会社LIXIL住宅研究所 アイフルホームカンパニー）",
+      "legal_name": "株式会社LIXIL住宅研究所",
+      "corporate_number": "7010601028473",
+      "postal_code": "141-0033",
+      "headquarters_address": "東京都品川区西品川1-1-1（大崎ガーデンタワー）",
+      "website_url": "https://www.lixil-jk.co.jp/",
+      "verification_status": "needs_review",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=7010601028473",
+      "admin_note": "ブランド公式サイトは eyefulhome.jp。旧所在地（江東区大島等）の二次情報が流通しているため needs_review。LIFULL（株式会社LIFULL）とは別法人。運営は株式会社LIXIL住宅研究所アイフルホームカンパニー。",
+      "domains": []
+    },
+    {
+      "id": "a6d9d661-65a8-471f-9ae3-1db5828a9f8c",
+      "company_key": "R002",
+      "name": "アイ工務店",
+      "legal_name": "株式会社アイ工務店",
+      "corporate_number": "4120001145299",
+      "postal_code": "530-0001",
+      "headquarters_address": "大阪府大阪市北区梅田1丁目13番1号 大阪梅田ツインタワーズ・サウス15F",
+      "website_url": "https://www.ai-koumuten.co.jp/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=4120001145299",
+      "admin_note": "同名別法人（有限会社アイ工務店等）が存在するため法人番号で区別すること。2025年8月に現所在地へ変更。",
+      "domains": [
+        "ai-koumuten.co.jp"
+      ]
+    },
+    {
+      "id": "27c3c411-9bf8-4e47-9f75-fa41fd88a895",
+      "company_key": "R003",
+      "name": "アキュラホーム（株式会社AQ Group）",
+      "legal_name": "株式会社AQ Group",
+      "corporate_number": "3030001000431",
+      "postal_code": "331-0052",
+      "headquarters_address": "埼玉県さいたま市西区三橋5-976-1",
+      "website_url": "http://www.aqura.co.jp/company/aqgroup/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=3030001000431",
+      "admin_note": "旧商号は株式会社アキュラホーム（2023年3月商号変更）。別法人「ＡＱ ＧＲＯＵＰ株式会社」（豊島区）とは別法人。",
+      "domains": [
+        "aqura.co.jp"
+      ]
+    },
+    {
+      "id": "d3bed43e-4541-4c79-9457-04d628c6b67b",
+      "company_key": "R004",
+      "name": "クレバリーホーム",
+      "legal_name": "株式会社クレバリーホーム",
+      "corporate_number": "2040001097617",
+      "postal_code": "299-1144",
+      "headquarters_address": "千葉県君津市東坂田4丁目3番3号 4階",
+      "website_url": "https://www.cleverlyhome.com/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=2040001097617",
+      "admin_note": "旧商号は株式会社新昭和FCパートナーズ（2022年4月商号変更）。新昭和グループのFC本部。",
+      "domains": []
+    },
+    {
+      "id": "47ea4fd2-20eb-4e8f-8a91-89a49e6d3ac1",
+      "company_key": "R005",
+      "name": "タマホーム",
+      "legal_name": "タマホーム株式会社",
+      "corporate_number": "7010401057862",
+      "postal_code": "108-0074",
+      "headquarters_address": "東京都港区高輪3丁目22番9号 タマホーム本社ビル",
+      "website_url": "https://www.tamahome.jp/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=7010401057862",
+      "admin_note": "東証プライム上場。旧グループ会社は本体へ吸収合併され集約。",
+      "domains": [
+        "tamahome.jp"
+      ]
+    },
+    {
+      "id": "a1c21592-9383-4d95-9085-ebb532e59bca",
+      "company_key": "R006",
+      "name": "トヨタホーム",
+      "legal_name": "トヨタホーム株式会社",
+      "corporate_number": "9180001052824",
+      "postal_code": "461-0001",
+      "headquarters_address": "愛知県名古屋市東区泉1丁目23番22号（トヨタホーム栄ビル）",
+      "website_url": "https://www.toyotahome.co.jp/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=9180001052824",
+      "admin_note": "プライム ライフ テクノロジーズ株式会社の連結子会社。対面販売の多くは地域販売会社が担う。",
+      "domains": [
+        "toyotahome.co.jp"
+      ]
+    },
+    {
+      "id": "0ea6160a-3b06-41f1-b14a-7c78b085522d",
+      "company_key": "R007",
+      "name": "パナソニック ホームズ",
+      "legal_name": "パナソニックホームズ株式会社",
+      "corporate_number": "5120901024972",
+      "postal_code": "560-8543",
+      "headquarters_address": "大阪府豊中市新千里西町1丁目1番4号",
+      "website_url": "https://homes.panasonic.com/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=5120901024972",
+      "admin_note": "旧商号パナホーム株式会社（2018年商号変更）。公式HPは panasonic.com のサブドメイン homes.panasonic.com。",
+      "domains": [
+        "panasonic-homes.com",
+        "gg.panasonic-homes.com"
+      ]
+    },
+    {
+      "id": "587d4bb4-9c74-49bd-ae34-397f48a5e6f9",
+      "company_key": "R008",
+      "name": "ミサワホーム",
+      "legal_name": "ミサワホーム株式会社",
+      "corporate_number": "5011101035813",
+      "postal_code": "163-0833",
+      "headquarters_address": "東京都新宿区西新宿2丁目4番1号（新宿NSビル）",
+      "website_url": "https://www.misawa.co.jp/",
+      "verification_status": "needs_review",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=5011101035813",
+      "admin_note": "郵便番号は法人番号公表サイトに記載がなくグループ会社概要によるため needs_review。プライム ライフ テクノロジーズ株式会社の連結子会社。",
+      "domains": [
+        "home.misawa.co.jp"
+      ]
+    },
+    {
+      "id": "c22a4e5f-28dd-4b12-8d55-63822f6aa176",
+      "company_key": "R009",
+      "name": "ヤマダホームズ",
+      "legal_name": "株式会社ヤマダホームズ",
+      "corporate_number": "7120001061675",
+      "postal_code": "370-0841",
+      "headquarters_address": "群馬県高崎市栄町1番1号",
+      "website_url": "https://yamadahomes.jp/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=7120001061675",
+      "admin_note": "企業情報サイトは yamadahomes.co.jp。千葉県に同名別法人（法人番号1040001098871）が存在するため法人番号での特定が必須。",
+      "domains": [
+        "yamadahomes.jp"
+      ]
+    },
+    {
+      "id": "3c9ccc50-1475-472c-afcf-29a14c18d934",
+      "company_key": "R010",
+      "name": "ユニバーサルホーム",
+      "legal_name": "株式会社ユニバーサルホーム",
+      "corporate_number": "5010001124965",
+      "postal_code": "104-0032",
+      "headquarters_address": "東京都中央区八丁堀2丁目7番1号",
+      "website_url": "https://www.universalhome.co.jp/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=5010001124965",
+      "admin_note": "飯田グループホールディングス傘下。FCチェーン本部と直営店を運営。",
+      "domains": [
+        "univa-e.jp"
+      ]
+    },
+    {
+      "id": "827578ff-9cc8-4eac-b8b1-c2ad5939f04a",
+      "company_key": "R011",
+      "name": "一条工務店",
+      "legal_name": "株式会社一条工務店",
+      "corporate_number": "4010601022396",
+      "postal_code": "135-0042",
+      "headquarters_address": "東京都江東区木場5-10-10",
+      "website_url": "https://www.ichijo.co.jp/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=4010601022396",
+      "admin_note": "公式HPには浜松本社（静岡県浜松市中央区大久保町1227-6）も併記。会社概要の数値はグループ計表記あり。",
+      "domains": [
+        "ichijo.co.jp"
+      ]
+    },
+    {
+      "id": "5f33aa2e-0f38-4273-9449-2603f09b0d0b",
+      "company_key": "R012",
+      "name": "三井ホーム",
+      "legal_name": "三井ホーム株式会社",
+      "corporate_number": "2011101020537",
+      "postal_code": "136-0082",
+      "headquarters_address": "東京都江東区新木場1-18-6 新木場センタービル",
+      "website_url": "https://www.mitsuihome.co.jp/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://info.gbiz.go.jp/hojin/ichiran?hojinBango=2011101020537",
+      "admin_note": "2024年5月に新宿区西新宿から移転。旧住所を記載した情報源が残る。三井不動産株式会社の完全子会社。",
+      "domains": [
+        "mitsuihome.co.jp"
+      ]
+    },
+    {
+      "id": "7e469f49-a930-4c19-a83f-93bde0638893",
+      "company_key": "R013",
+      "name": "住友不動産",
+      "legal_name": "住友不動産株式会社",
+      "corporate_number": "8011101010739",
+      "postal_code": "163-0820",
+      "headquarters_address": "東京都新宿区西新宿二丁目4番1号（新宿NSビル）",
+      "website_url": "https://www.sumitomo-rd.co.jp/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://info.gbiz.go.jp/hojin/ichiran?hojinBango=8011101010739",
+      "admin_note": "注文住宅事業は2025年4月に住友不動産ハウジング株式会社（法人番号8011101109242）へ分社化。本行は本体法人情報であり、注文住宅営業の所属先ではない。",
+      "domains": []
+    },
+    {
+      "id": "19ebbda6-7f34-4b21-bedc-f7b4f905082c",
+      "company_key": "R014",
+      "name": "住友林業",
+      "legal_name": "住友林業株式会社",
+      "corporate_number": "4010001090011",
+      "postal_code": "100-0004",
+      "headquarters_address": "東京都千代田区大手町一丁目3番2号（経団連会館）",
+      "website_url": "https://sfc.jp/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://info.gbiz.go.jp/hojin/ichiran?hojinBango=4010001090011",
+      "admin_note": "郵便番号は公表サイト所在地対応が100-0004、公式HP表示は事業所用100-8270で異なるため両者を区別して記録。",
+      "domains": [
+        "sfc.co.jp"
+      ]
+    },
+    {
+      "id": "21312d62-dc55-4f41-8ff1-df39894689f4",
+      "company_key": "R015",
+      "name": "大和ハウス工業",
+      "legal_name": "大和ハウス工業株式会社",
+      "corporate_number": "6120001059662",
+      "postal_code": "530-8241",
+      "headquarters_address": "大阪府大阪市北区梅田三丁目3番5号",
+      "website_url": "https://www.daiwahouse.co.jp/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=6120001059662",
+      "admin_note": "東京本社（東京都千代田区飯田橋三丁目13番1号）との二本社体制。",
+      "domains": [
+        "daiwahouse.jp"
+      ]
+    },
+    {
+      "id": "b402e8ae-ebbf-4d1c-b600-f3d3e3bc6727",
+      "company_key": "R016",
+      "name": "日本ハウスホールディングス",
+      "legal_name": "株式会社日本ハウスホールディングス",
+      "corporate_number": "6400001001397",
+      "postal_code": "102-0072",
+      "headquarters_address": "東京都千代田区飯田橋四丁目3番8号 日本ハウスHD飯田橋ビル",
+      "website_url": "https://www.nihonhouse-hd.co.jp/company/summary/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=6400001001397",
+      "admin_note": "同名別法人（株式会社日本ハウス等）が複数存在するため法人番号での識別が必須。",
+      "domains": [
+        "nihonhouse-hd.co.jp"
+      ]
+    },
+    {
+      "id": "8a03e4a9-4bb3-4677-955f-421c4a2afe6b",
+      "company_key": "R017",
+      "name": "ヘーベルハウス（旭化成ホームズ）",
+      "legal_name": "旭化成ホームズ株式会社",
+      "corporate_number": "3011101001453",
+      "postal_code": "101-8101",
+      "headquarters_address": "東京都千代田区神田神保町1-105 神保町三井ビルディング",
+      "website_url": "https://www.asahi-kasei.co.jp/j-koho/company/profile/index.html/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=3011101001453",
+      "admin_note": "「ヘーベルハウス」はブランド名であり法人名ではない。ブランドサイトは hebel-haus.com。旭化成株式会社の100%子会社。",
+      "domains": [
+        "om.asahi-kasei.co.jp"
+      ]
+    },
+    {
+      "id": "ec303915-7944-48ae-8056-d582354f090e",
+      "company_key": "R018",
+      "name": "桧家住宅（ヒノキヤグループ）",
+      "legal_name": "株式会社ヒノキヤグループ",
+      "corporate_number": "2030001032649",
+      "postal_code": "100-0005",
+      "headquarters_address": "東京都千代田区丸の内1-8-3 丸の内トラストタワー本館",
+      "website_url": "https://www.hinokiya.jp/company/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=2030001032649",
+      "admin_note": "「桧家住宅」はブランド／カンパニー名。旧・株式会社桧家住宅は2023年7月に吸収合併され消滅済みのためマスタに残さない。コーポレートサイトは hinokiya-group.jp。",
+      "domains": [
+        "hinokiya.jp"
+      ]
+    },
+    {
+      "id": "789d099b-4f5c-4153-b9c6-aa26c6e24869",
+      "company_key": "R019",
+      "name": "積水ハウス",
+      "legal_name": "積水ハウス株式会社",
+      "corporate_number": "8120001059652",
+      "postal_code": "531-0076",
+      "headquarters_address": "大阪市北区大淀中一丁目1番88号 梅田スカイビル タワーイースト",
+      "website_url": "https://www.sekisuihouse.co.jp/company/info/outline/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=8120001059652",
+      "admin_note": "独立した上場会社であり、セキスイハイム（積水化学工業）とは別法人・別ブランド。",
+      "domains": [
+        "sekisuihouse.co.jp"
+      ]
+    },
+    {
+      "id": "2505d84d-3179-4885-a231-ef0078eba459",
+      "company_key": "R020",
+      "name": "セキスイハイム（積水化学工業 住宅カンパニー）",
+      "legal_name": "積水化学工業株式会社",
+      "corporate_number": "1120001059650",
+      "postal_code": "530-8565",
+      "headquarters_address": "大阪市北区西天満2丁目4番4号（大阪本社）",
+      "website_url": "https://www.sekisuiheim.com/",
+      "verification_status": "verified",
+      "verified_at": "2026-12-07",
+      "verification_source_url": "https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=1120001059650",
+      "admin_note": "「セキスイハイム」はブランド名。本行はブランド運営法人（積水化学工業）の情報であり、実際の販売法人は地域販売会社14社。本社郵便番号は会社公表情報による。東京本社（東京都港区虎ノ門2丁目10番4号）との2本社制。",
+      "domains": []
+    }
+  ],
+  "insert_new": [
+    {
+      "id": "ceb68b05-c6e2-4852-b93e-c41fc0eed504",
+      "name": "住友不動産ハウジング株式会社",
+      "domains": [
+        "sumitomo-rd.co.jp"
+      ],
+      "company_key": "S015",
+      "legal_name": "住友不動産ハウジング株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "b78399d9-f5ad-47bb-b8d4-a07cbe136c0c",
+      "name": "北海道セキスイハイム株式会社",
+      "domains": [
+        "sekisui.com"
+      ],
+      "company_key": "S001",
+      "legal_name": "北海道セキスイハイム株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "ac79b06f-2ab1-41ac-9005-42029160e06a",
+      "name": "セキスイハイム東北株式会社",
+      "domains": [
+        "sekisui.com"
+      ],
+      "company_key": "S002",
+      "legal_name": "セキスイハイム東北株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "67f489f2-2360-4c0c-a5e9-5be9f8ee357a",
+      "name": "東京セキスイハイム株式会社",
+      "domains": [
+        "sekisui.com"
+      ],
+      "company_key": "S003",
+      "legal_name": "東京セキスイハイム株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "b062c5de-700b-4db4-a0a8-b56e37a426bc",
+      "name": "茨城セキスイハイム株式会社",
+      "domains": [],
+      "company_key": "S004",
+      "legal_name": "茨城セキスイハイム株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "59c8c012-9b8f-48ef-9040-5b71653fe800",
+      "name": "栃木セキスイハイム株式会社",
+      "domains": [
+        "sekisui.com"
+      ],
+      "company_key": "S005",
+      "legal_name": "栃木セキスイハイム株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "38eae2ea-b7a1-4c64-9212-3a61c1688817",
+      "name": "群馬セキスイハイム株式会社",
+      "domains": [
+        "sekisui.com"
+      ],
+      "company_key": "S006",
+      "legal_name": "群馬セキスイハイム株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "fe8bd96a-200c-4ad8-bfaf-5749cbd5c9b3",
+      "name": "セキスイハイム信越株式会社",
+      "domains": [
+        "sekisui.com"
+      ],
+      "company_key": "S007",
+      "legal_name": "セキスイハイム信越株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "04acb341-e9a0-4460-920f-4276855c6e53",
+      "name": "セキスイハイム東海株式会社",
+      "domains": [],
+      "company_key": "S008",
+      "legal_name": "セキスイハイム東海株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "0cc3de23-9810-4761-82f0-334db477eb42",
+      "name": "セキスイハイム中部株式会社",
+      "domains": [],
+      "company_key": "S009",
+      "legal_name": "セキスイハイム中部株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "15f061ca-d6fd-4c8e-adca-fa4727f4888b",
+      "name": "セキスイハイム近畿株式会社",
+      "domains": [
+        "sekisui.com"
+      ],
+      "company_key": "S010",
+      "legal_name": "セキスイハイム近畿株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "3bd5e9af-d4f0-42cf-b334-7f05494e9679",
+      "name": "セキスイハイム山陽株式会社",
+      "domains": [],
+      "company_key": "S011",
+      "legal_name": "セキスイハイム山陽株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "97dfa5ef-8073-4986-9bdb-efdc0490b22d",
+      "name": "セキスイハイム中四国株式会社",
+      "domains": [
+        "816c.jp"
+      ],
+      "company_key": "S012",
+      "legal_name": "セキスイハイム中四国株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "1ddbde0e-98c7-4c19-84cf-3eb0d3702cf2",
+      "name": "セキスイハイム東四国株式会社",
+      "domains": [
+        "sekisui.com"
+      ],
+      "company_key": "S013",
+      "legal_name": "セキスイハイム東四国株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "0e385c49-ca04-40d2-8776-26fdf3d27140",
+      "name": "セキスイハイム九州株式会社",
+      "domains": [
+        "sekisui.com"
+      ],
+      "company_key": "S014",
+      "legal_name": "セキスイハイム九州株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "b976a489-ff73-4acf-8e62-186866dfe039",
+      "name": "トヨタホーム東京株式会社",
+      "domains": [
+        "toyotahome.co.jp",
+        "toyotahome-tokyo.com"
+      ],
+      "company_key": "S016",
+      "legal_name": "トヨタホーム東京株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "b7c20803-0486-429b-970c-5010bb1b5e81",
+      "name": "トヨタホーム名古屋株式会社",
+      "domains": [
+        "toyotahome.co.jp"
+      ],
+      "company_key": "S017",
+      "legal_name": "トヨタホーム名古屋株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "3f2c3e94-9b69-4528-a9b3-5a0e89b0e7ca",
+      "name": "トヨタホーム近畿株式会社",
+      "domains": [
+        "toyotahome.co.jp"
+      ],
+      "company_key": "S018",
+      "legal_name": "トヨタホーム近畿株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "3059e67e-5976-4a9d-9735-d7cb14009c0e",
+      "name": "トヨタホーム九州株式会社",
+      "domains": [],
+      "company_key": "S019",
+      "legal_name": "トヨタホーム九州株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "0abedc3e-9ba3-4e3c-b5f0-60177ec055da",
+      "name": "トヨタホーム愛知株式会社",
+      "domains": [],
+      "company_key": "S020",
+      "legal_name": "トヨタホーム愛知株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "acb475d7-f73a-4cfe-b15d-3cdf53aac7be",
+      "name": "パナソニック ホームズ多摩株式会社",
+      "domains": [
+        "gg.panasonic-homes.com"
+      ],
+      "company_key": "S022",
+      "legal_name": "パナソニック ホームズ多摩株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "08d05fb3-6499-443c-90f0-d353ffa5d9a4",
+      "name": "パナソニック ホームズ大分株式会社",
+      "domains": [
+        "gg.panasonic-homes.com"
+      ],
+      "company_key": "S023",
+      "legal_name": "パナソニック ホームズ大分株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "155555ce-4048-4241-b47d-57bbbaa1010f",
+      "name": "株式会社パナホーム兵庫",
+      "domains": [
+        "hyogo.panahome.co.jp"
+      ],
+      "company_key": "S024",
+      "legal_name": "株式会社パナホーム兵庫",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "89f4c382-c9c1-4e20-9f21-c75d27dcc37c",
+      "name": "株式会社パナホーム静岡",
+      "domains": [],
+      "company_key": "S025",
+      "legal_name": "株式会社パナホーム静岡",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "aa03b3ac-57f6-4831-bdbf-83b76a82df69",
+      "name": "パナソニック ホームズ京都株式会社",
+      "domains": [],
+      "company_key": "S026",
+      "legal_name": "パナソニック ホームズ京都株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "dcf9175d-f625-4007-ad57-46dbaf10fcee",
+      "name": "株式会社松栄パナホーム熊本",
+      "domains": [],
+      "company_key": "S027",
+      "legal_name": "株式会社松栄パナホーム熊本",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "c1d2fa9d-b113-48cf-adde-563272d1a446",
+      "name": "ミサワホーム北海道株式会社",
+      "domains": [
+        "home.misawa.co.jp"
+      ],
+      "company_key": "S028",
+      "legal_name": "ミサワホーム北海道株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "cd9ec621-5ca8-4d1f-86c4-b9b41b9372e7",
+      "name": "株式会社ミサワホーム静岡",
+      "domains": [
+        "home.misawa.co.jp"
+      ],
+      "company_key": "S029",
+      "legal_name": "株式会社ミサワホーム静岡",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "8bb46392-854e-467b-9365-64ff18b21caf",
+      "name": "ミサワホーム中国株式会社",
+      "domains": [
+        "home.misawa.co.jp"
+      ],
+      "company_key": "S030",
+      "legal_name": "ミサワホーム中国株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "98bc6bd7-ac83-4c92-ab2e-8628753604c0",
+      "name": "ミサワホーム九州株式会社",
+      "domains": [
+        "home.misawa.co.jp"
+      ],
+      "company_key": "S031",
+      "legal_name": "ミサワホーム九州株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "3056386c-862d-4f14-8604-2cf68a8795fe",
+      "name": "ミサワホーム近畿株式会社",
+      "domains": [
+        "home.misawa.co.jp"
+      ],
+      "company_key": "S032",
+      "legal_name": "ミサワホーム近畿株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "f94794ef-da65-4c3d-98be-de8276790a43",
+      "name": "栃木ミサワホーム株式会社",
+      "domains": [
+        "home.misawa.co.jp"
+      ],
+      "company_key": "S033",
+      "legal_name": "栃木ミサワホーム株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "0db09bf5-e638-4f26-af6b-4fe538414334",
+      "name": "ミサワホーム北越株式会社",
+      "domains": [
+        "home.misawa.co.jp"
+      ],
+      "company_key": "S034",
+      "legal_name": "ミサワホーム北越株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "ccef1515-5d9a-4b36-89eb-2dba5cda22c9",
+      "name": "ミサワホーム甲信株式会社",
+      "domains": [
+        "home.misawa.co.jp"
+      ],
+      "company_key": "S035",
+      "legal_name": "ミサワホーム甲信株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "7c74d6a4-87ca-4725-b3b1-6ce248f6cbd3",
+      "name": "東北ミサワホーム株式会社",
+      "domains": [],
+      "company_key": "S036",
+      "legal_name": "東北ミサワホーム株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "3c554a54-bd53-4731-9074-872883ce1399",
+      "name": "北陸ミサワホーム株式会社",
+      "domains": [],
+      "company_key": "S037",
+      "legal_name": "北陸ミサワホーム株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "975b5636-bc2c-46c4-9ece-fe4ff0d5d624",
+      "name": "旭化成不動産レジデンス株式会社",
+      "domains": [],
+      "company_key": "S038",
+      "legal_name": "旭化成不動産レジデンス株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "a7c5f175-e3e2-4290-8cc0-297b66055976",
+      "name": "積水ハウス建設中国四国株式会社",
+      "domains": [
+        "sekisuihouse.co.jp"
+      ],
+      "company_key": "S039",
+      "legal_name": "積水ハウス建設中国四国株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "65863070-46da-4bc7-837f-56c43122feb8",
+      "name": "積水ハウスGMパートナーズ株式会社",
+      "domains": [
+        "sekisuihouse.co.jp"
+      ],
+      "company_key": "S040",
+      "legal_name": "積水ハウスGMパートナーズ株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "f5f29fcb-9b33-4955-be1f-83b6ed94efd9",
+      "name": "積水ハウスシャーメゾンPM東京株式会社",
+      "domains": [
+        "sekisuihouse.co.jp"
+      ],
+      "company_key": "S041",
+      "legal_name": "積水ハウスシャーメゾンPM東京株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "78390984-aab5-46e5-a0a7-4de006991d22",
+      "name": "積水ハウスシャーメゾンPM中国四国株式会社",
+      "domains": [
+        "sekisuihouse.co.jp"
+      ],
+      "company_key": "S042",
+      "legal_name": "積水ハウスシャーメゾンPM中国四国株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "0bfc701e-5a0f-4994-92b4-03b23da3366c",
+      "name": "積水ハウスリフォーム株式会社",
+      "domains": [
+        "sekisuihouse.co.jp"
+      ],
+      "company_key": "S043",
+      "legal_name": "積水ハウスリフォーム株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "f113969f-c57d-4c25-a92a-71cb7412fbdc",
+      "name": "積水ハウス サポートプラス株式会社",
+      "domains": [
+        "sekisuihouse.co.jp"
+      ],
+      "company_key": "S044",
+      "legal_name": "積水ハウス サポートプラス株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "e07f677a-6368-4022-bcdc-68e0af009622",
+      "name": "株式会社アローズ",
+      "domains": [],
+      "company_key": "S045",
+      "legal_name": "株式会社アローズ",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "76752110-a7f4-4384-9683-bda606739874",
+      "name": "有限会社神門組",
+      "domains": [],
+      "company_key": "S047",
+      "legal_name": "有限会社神門組",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "db3ec9c5-5774-4fcb-bedd-c545566aa088",
+      "name": "伊藤建設株式会社",
+      "domains": [],
+      "company_key": "S048",
+      "legal_name": "伊藤建設株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "81c02e5c-b617-4f6b-9e54-6703b6c56467",
+      "name": "株式会社SAFE",
+      "domains": [],
+      "company_key": "S049",
+      "legal_name": "株式会社SAFE",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "f3fe0215-a590-49f2-b2d3-e0cf200a7009",
+      "name": "株式会社AFC建託",
+      "domains": [],
+      "company_key": "S050",
+      "legal_name": "株式会社AFC建託",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "55fb550c-32a2-444c-bb55-b4570863635e",
+      "name": "ネクストライフ株式会社",
+      "domains": [],
+      "company_key": "S051",
+      "legal_name": "ネクストライフ株式会社",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    },
+    {
+      "id": "fab3757d-bb2c-49a3-b51f-cd990231a9be",
+      "name": "株式会社住生活研究所",
+      "domains": [],
+      "company_key": "S052",
+      "legal_name": "株式会社住生活研究所",
+      "corporate_number": null,
+      "postal_code": null,
+      "headquarters_address": null,
+      "website_url": null,
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_source_url": null,
+      "admin_note": null
+    }
+  ],
+  "summary": {
+    "update_count": 20,
+    "insert_count": 50,
+    "total": 70
+  }
+}

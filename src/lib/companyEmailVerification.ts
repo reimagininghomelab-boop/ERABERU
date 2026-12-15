@@ -29,8 +29,11 @@ function mockOutboxPath(): string | null {
   return process.env.COMPANY_EMAIL_MOCK_OUTBOX || null
 }
 
-// 送信できた場合のみ true。宛先やトークンはログに出さない
-export async function sendCompanyEmailVerification(to: string, url: string): Promise<boolean> {
+export type EmailSendResult =
+  | { ok: true; delivery: 'mock' | 'resend' }
+  | { ok: false }
+
+export async function sendCompanyEmailVerification(to: string, url: string): Promise<EmailSendResult> {
   const subject = '会社メールアドレスの確認のお願い'
   const text = [
     '営業プロフィールに登録された会社メールアドレスの確認のため、このメールをお送りしています。',
@@ -45,10 +48,10 @@ export async function sendCompanyEmailVerification(to: string, url: string): Pro
   if (outbox) {
     try {
       await appendFile(outbox, JSON.stringify({ to, subject, url, sentAt: new Date().toISOString() }) + '\n')
-      return true
+      return { ok: true, delivery: 'mock' }
     } catch {
       console.error('[company-email] mock outbox write failed')
-      return false
+      return { ok: false }
     }
   }
 
@@ -56,7 +59,7 @@ export async function sendCompanyEmailVerification(to: string, url: string): Pro
   const from = process.env.COMPANY_EMAIL_FROM
   if (!apiKey || !from) {
     console.error('[company-email] mail sender is not configured')
-    return false
+    return { ok: false }
   }
   try {
     const res = await fetch('https://api.resend.com/emails', {
@@ -66,11 +69,11 @@ export async function sendCompanyEmailVerification(to: string, url: string): Pro
     })
     if (!res.ok) {
       console.error('[company-email] send failed', { status: res.status })
-      return false
+      return { ok: false }
     }
-    return true
+    return { ok: true, delivery: 'resend' }
   } catch {
     console.error('[company-email] send exception')
-    return false
+    return { ok: false }
   }
 }

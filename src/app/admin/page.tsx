@@ -10,7 +10,7 @@ const ADMIN_EMAILS = ['reimagining.home.lab@gmail.com', '1989yo55@gmail.com']
 // API 側（/api/ai/sales-intro, /api/ai/auto-regenerate）でも同様に停止している
 const AI_INTRO_PAUSED = true
 
-const SALESPERSON_COLUMNS = 'id, real_name, family_name, given_name, company_name, area_prefecture, experience_years, bio, status, is_visible, is_verified, ai_summary, qr_token, created_at'
+const SALESPERSON_COLUMNS = 'id, real_name, family_name, given_name, company_name, area_prefecture, experience_years, bio, status, is_visible, is_verified, ai_summary, qr_token, created_at, affiliation_status'
 
 // 管理者が行える営業の状態遷移（これ以外の遷移は画面から行わない）
 const STATUS_TRANSITIONS = {
@@ -21,8 +21,9 @@ const STATUS_TRANSITIONS = {
 type StatusAction = keyof typeof STATUS_TRANSITIONS
 
 // pending: 会社メール確認済み・運営承認待ち / pendingUnverified: 会社メール未確認（または確認状態を取得できない）
-type SalespersonCategory = 'pending' | 'pendingUnverified' | 'public' | 'selfHidden' | 'adminHidden' | 'other'
-type SalespersonState = { id?: string; status?: string | null; is_visible?: boolean | null }
+// unaffiliatedPending: status=pending かつ無所属（承認不可）
+type SalespersonCategory = 'pending' | 'pendingUnverified' | 'unaffiliatedPending' | 'public' | 'selfHidden' | 'adminHidden' | 'other'
+type SalespersonState = { id?: string; status?: string | null; is_visible?: boolean | null; affiliation_status?: string | null }
 
 type CompanyEmailState = { email: string | null; verifiedAt: string | null }
 // undefined: 読み込み中 / null: 取得失敗（migration 未適用・権限不足など）
@@ -32,6 +33,7 @@ type CompanyEmailMap = Record<string, CompanyEmailState> | null | undefined
 // 会社メールの確認状態は company_email_verified_at で判定する（is_verified はドメイン一致のみを表す）。
 // 確認状態を取得できていない間は、確認済みとして分類しない
 const classifySalesperson = (a: SalespersonState, companyEmailMap: CompanyEmailMap): SalespersonCategory => {
+  if (a.status === 'pending' && a.affiliation_status === 'unaffiliated') return 'unaffiliatedPending'
   if (a.status === 'pending') {
     return companyEmailMap && a.id && companyEmailMap[a.id]?.verifiedAt ? 'pending' : 'pendingUnverified'
   }
@@ -706,6 +708,7 @@ export default function AdminPage() {
             : '本人の会社メール確認待ちです。確認後、所属会社の登録ドメインと一致すれば自動で公開され、一致しない場合は「承認待ち」に移ります。'
           const groups: { key: SalespersonCategory; title: string; titleColor: string; note?: string; apps: typeof applications }[] = [
             { key: 'pending', title: '承認待ち（会社メール確認済み）', titleColor: 'text-blue-600', apps: [] },
+            { key: 'unaffiliatedPending', title: '無所属（承認不可）', titleColor: 'text-stone-500', note: '現在無所属のため、プロフィールの承認・公開はできません。QRコードからの口コミ受付は可能です。', apps: [] },
             { key: 'pendingUnverified', title: unverifiedGroupTitle, titleColor: 'text-amber-700', note: unverifiedGroupNote, apps: [] },
             { key: 'public', title: '公開中', titleColor: 'text-green-600', apps: [] },
             { key: 'selfHidden', title: '本人非公開', titleColor: 'text-gray-700', apps: [] },
@@ -725,6 +728,7 @@ export default function AdminPage() {
           }
           const categoryBadge: Record<SalespersonCategory, { label: string; color: string }> = {
             pending: { label: '承認待ち', color: 'bg-blue-100 text-blue-600' },
+            unaffiliatedPending: { label: '無所属', color: 'bg-stone-100 text-stone-500' },
             pendingUnverified: {
               label: companyEmailMap ? '会社メール未確認' : '確認状態不明',
               color: 'bg-amber-100 text-amber-700',
@@ -826,7 +830,7 @@ export default function AdminPage() {
                     {isUpdating ? '処理中...' : '非公開にする'}
                   </button>
                 )}
-                {(statusAction === 'approve' || statusAction === 'republish') && (
+                {(statusAction === 'approve' || statusAction === 'republish') && a.affiliation_status !== 'unaffiliated' && (
                   <button
                     onClick={() => handleChangeStatus(a.id, statusAction)}
                     disabled={statusDisabled}

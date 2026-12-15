@@ -57,6 +57,20 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: 'salesperson_id is required' }), { status: 400 })
     }
 
+    // 営業が公開状態かを確認（safe_salesperson_profiles: status='active', is_visible=true, affiliation_status='affiliated'）
+    const { data: salesperson, error: spError } = await supabaseAuth
+      .from('safe_salesperson_profiles')
+      .select('id')
+      .eq('id', salesperson_id)
+      .maybeSingle()
+
+    if (spError || !salesperson) {
+      return new Response(JSON.stringify({ error: 'この営業マンのプロフィール開示は現在ご利用いただけません' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+      })
+    }
+
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [{

@@ -1,0 +1,254 @@
+{
+  "generated_at": "2026-12-08T06:13:16.564Z",
+  "excluded": [
+    {
+      "research_id": "R001",
+      "legal_name": "株式会社LIXIL住宅研究所",
+      "domain": "lifull-hm.co.jp",
+      "suitability": "unsuitable",
+      "recommended_action": "remove"
+    },
+    {
+      "research_id": "R004",
+      "legal_name": "株式会社クレバリーホーム",
+      "domain": "cleverlyhome.com",
+      "suitability": "unsuitable",
+      "recommended_action": "remove"
+    },
+    {
+      "research_id": "R007",
+      "legal_name": "パナソニックホームズ株式会社",
+      "domain": "panasonic.com",
+      "suitability": "unsuitable",
+      "recommended_action": "remove"
+    },
+    {
+      "research_id": "R008",
+      "legal_name": "ミサワホーム株式会社",
+      "domain": "misawa.co.jp",
+      "suitability": "unverified",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R010",
+      "legal_name": "株式会社ユニバーサルホーム",
+      "domain": "universalhome.co.jp",
+      "suitability": "unsuitable",
+      "recommended_action": "remove"
+    },
+    {
+      "research_id": "R013",
+      "legal_name": "住友不動産株式会社",
+      "domain": "sumitomo-rd.co.jp",
+      "suitability": "unsuitable",
+      "recommended_action": "remove"
+    },
+    {
+      "research_id": "R014",
+      "legal_name": "住友林業株式会社",
+      "domain": "sfc.jp",
+      "suitability": "unverified",
+      "recommended_action": "remove"
+    },
+    {
+      "research_id": "R015",
+      "legal_name": "大和ハウス工業株式会社",
+      "domain": "daiwahouse.co.jp",
+      "suitability": "unverified",
+      "recommended_action": "remove"
+    },
+    {
+      "research_id": "R017",
+      "legal_name": "旭化成ホームズ株式会社",
+      "domain": "asahi-kasei.co.jp",
+      "suitability": "unsuitable",
+      "recommended_action": "remove"
+    },
+    {
+      "research_id": "R020",
+      "legal_name": "積水化学工業株式会社",
+      "domain": "sekisuiheim.com",
+      "suitability": "unsuitable",
+      "recommended_action": "remove"
+    },
+    {
+      "research_id": "R020",
+      "company_key": "R020",
+      "legal_name": "積水化学工業株式会社",
+      "domain": "sekisui.com",
+      "suitability": "suitable",
+      "recommended_action": "add",
+      "reason": "excluded_domain_company"
+    },
+    {
+      "research_id": "R020",
+      "legal_name": "茨城セキスイハイム株式会社",
+      "domain": "ibaraki-heim.co.jp",
+      "suitability": "unverified",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R020",
+      "legal_name": "セキスイハイム東海株式会社",
+      "domain": "816t.jp",
+      "suitability": "unverified",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R020",
+      "legal_name": "セキスイハイム中部株式会社",
+      "domain": "816chubu.jp",
+      "suitability": "manual_review",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R020",
+      "legal_name": "セキスイハイム山陽株式会社",
+      "domain": "sekisuiheim.co.jp",
+      "suitability": "unverified",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R013",
+      "legal_name": "住友不動産ハウジング株式会社",
+      "domain": "sumifu-housing.co.jp",
+      "suitability": "unverified",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R006",
+      "legal_name": "トヨタホーム九州株式会社",
+      "domain": "toyotahome.co.jp",
+      "suitability": "manual_review",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R006",
+      "legal_name": "トヨタホーム愛知株式会社",
+      "domain": "toyotahome.co.jp",
+      "suitability": "unverified",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R006",
+      "legal_name": "トヨタホーム名古屋株式会社",
+      "domain": "nagoya.toyotahome.co.jp",
+      "suitability": "unverified",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R006",
+      "legal_name": "トヨタホーム販売会社グループ（共同採用）",
+      "domain": "toyotahome.co.jp",
+      "suitability": "suitable",
+      "recommended_action": "keep",
+      "reason": "no_company_match"
+    },
+    {
+      "research_id": "R007",
+      "legal_name": "株式会社パナホーム静岡",
+      "domain": "shizuoka.panahome.co.jp",
+      "suitability": "manual_review",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R007",
+      "legal_name": "パナソニック ホームズ京都株式会社",
+      "domain": "kyoto.panahome.co.jp",
+      "suitability": "manual_review",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R007",
+      "legal_name": "株式会社松栄パナホーム熊本",
+      "domain": "kumamoto.panahome.co.jp",
+      "suitability": "unverified",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R008",
+      "legal_name": "東北ミサワホーム株式会社",
+      "domain": "home.misawa.co.jp",
+      "suitability": "manual_review",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R008",
+      "legal_name": "ミサワホーム近畿株式会社",
+      "domain": "misawa-kinki.jp",
+      "suitability": "unverified",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R008",
+      "legal_name": "北陸ミサワホーム株式会社",
+      "domain": "hokuriku-misawa.co.jp",
+      "suitability": "unverified",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R017",
+      "legal_name": "旭化成不動産レジデンス株式会社",
+      "domain": "om.asahi-kasei.co.jp",
+      "suitability": "unsuitable",
+      "recommended_action": "remove"
+    },
+    {
+      "research_id": "R019",
+      "legal_name": "積水ハウス株式会社",
+      "domain": "qz.sekisuihouse.co.jp",
+      "suitability": "manual_review",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R010",
+      "legal_name": "株式会社アローズ",
+      "domain": "arrows-inc.com",
+      "suitability": "manual_review",
+      "recommended_action": "future"
+    },
+    {
+      "research_id": "R010",
+      "legal_name": "運営法人名は今回未特定（ワークホームズ系店舗グループ）",
+      "domain": "workhomes.jp",
+      "suitability": "manual_review",
+      "recommended_action": "future"
+    },
+    {
+      "research_id": "R010",
+      "legal_name": "有限会社神門組",
+      "domain": "sky.plala.or.jp",
+      "suitability": "unsuitable",
+      "recommended_action": "hold"
+    },
+    {
+      "research_id": "R004",
+      "legal_name": "株式会社AFC建託",
+      "domain": "afc-kentaku.com",
+      "suitability": "manual_review",
+      "recommended_action": "future"
+    },
+    {
+      "research_id": "R004",
+      "legal_name": "ネクストライフ株式会社",
+      "domain": "cleverlylife.co.jp",
+      "suitability": "manual_review",
+      "recommended_action": "future"
+    },
+    {
+      "research_id": "R004",
+      "legal_name": "株式会社住生活研究所",
+      "domain": "cleverly-t.jp",
+      "suitability": "manual_review",
+      "recommended_action": "future"
+    },
+    {
+      "research_id": "R001",
+      "legal_name": "伊藤建設株式会社",
+      "domain": "ito.co.jp",
+      "suitability": "manual_review",
+      "recommended_action": "future"
+    }
+  ],
+  "count": 35
+}

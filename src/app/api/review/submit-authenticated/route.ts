@@ -23,7 +23,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '認証が必要です' }, { status: 401 })
     }
 
-    const { salesperson_id, phase, rating, content, consentAccepted } = await req.json()
+    const { salesperson_id, phase, rating, content, consentAccepted,
+            review_brand_id, review_brand_name, review_brand_status } = await req.json()
 
     if (!salesperson_id || !phase || !rating || typeof content !== 'string' || !content.trim()) {
       return NextResponse.json({ error: '入力内容が不正です' }, { status: 400 })
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
     const ipAddress = sanitizeIp(rawIp)
     const userAgent = req.headers.get('user-agent') ?? null
 
-    const { data, error } = await supabase.rpc('submit_authenticated_review', {
+    const rpcParams: Record<string, unknown> = {
       p_salesperson_id: salesperson_id,
       p_phase: phase,
       p_rating: rating,
@@ -64,7 +65,13 @@ export async function POST(req: NextRequest) {
       p_consent_text_version: CONSENT_TEXT_VERSION,
       p_ip_address: ipAddress,
       p_user_agent: userAgent,
-    })
+    }
+    if (review_brand_status) {
+      rpcParams.p_review_brand_id = review_brand_id ?? null
+      rpcParams.p_review_brand_name = review_brand_name ?? null
+      rpcParams.p_review_brand_status = review_brand_status
+    }
+    const { data, error } = await supabase.rpc('submit_authenticated_review', rpcParams)
 
     if (error) {
       const msg = error.message
@@ -79,6 +86,7 @@ export async function POST(req: NextRequest) {
       if (msg.includes('self_review_not_allowed')) return NextResponse.json({ error: '自分自身への口コミは投稿できません' }, { status: 403 })
       if (msg.includes('not_authorized')) return NextResponse.json({ error: '口コミ投稿にはやりとりの記録が必要です' }, { status: 403 })
       if (msg.includes('duplicate_review')) return NextResponse.json({ error: 'このフェーズの口コミはすでに投稿済みです' }, { status: 409 })
+      if (msg.includes('invalid_brand_status') || msg.includes('invalid_brand_id') || msg.includes('brand_name_required')) return NextResponse.json({ error: 'ブランド情報が不正です' }, { status: 400 })
       throw error
     }
 

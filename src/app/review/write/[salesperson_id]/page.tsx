@@ -14,6 +14,13 @@ const RATING_LABELS = ['', '不満', 'やや不満', '普通', '満足', 'とて
 
 type Phase = typeof PHASES[number]['value']
 
+type BrandChoice =
+  | { status: 'confirmed'; brandId: string | null; brandName: string }
+  | { status: 'other'; brandName: string }
+  | { status: 'unknown' }
+
+type BrandOption = { id: string; name: string }
+
 export default function WriteReviewPage() {
   const { salesperson_id } = useParams()
   const router = useRouter()
@@ -35,6 +42,14 @@ export default function WriteReviewPage() {
   const [error, setError] = useState('')
   const [consentAccepted, setConsentAccepted] = useState(false)
   const [loadError, setLoadError] = useState(false)
+
+  // Brand selection state
+  const [currentBrand, setCurrentBrand] = useState<{ brand_id: string | null; brand_name: string | null } | null>(null)
+  const [brandList, setBrandList] = useState<BrandOption[]>([])
+  const [brandChoice, setBrandChoice] = useState<BrandChoice | null>(null)
+  const [brandMode, setBrandMode] = useState<'current' | 'other' | 'unknown' | null>(null)
+  const [otherBrandInput, setOtherBrandInput] = useState('')
+  const [selectedOtherBrandId, setSelectedOtherBrandId] = useState<string>('')
 
   useEffect(() => {
     const supabase = createClient()
@@ -100,21 +115,59 @@ export default function WriteReviewPage() {
         p_salesperson_id: salesperson_id as string,
       })
       if (nameData) setRealName(nameData)
+
+      // ブランド候補情報を取得
+      const [{ data: brandData }, { data: allBrands }] = await Promise.all([
+        supabase.rpc('get_review_target_brand', { p_salesperson_id: salesperson_id as string }),
+        supabase.from('brands').select('id, name').order('name'),
+      ])
+      if (brandData) {
+        const bd = Array.isArray(brandData) ? brandData[0] : brandData
+        if (bd?.brand_name) setCurrentBrand({ brand_id: bd.brand_id, brand_name: bd.brand_name })
+      }
+      if (allBrands) setBrandList(allBrands)
     }
     load()
   }, [authLoading, accessToken, salesperson_id])
 
+  const resolveBrandChoice = (): BrandChoice | null => {
+    if (brandMode === 'current' && currentBrand?.brand_name) {
+      return { status: 'confirmed', brandId: currentBrand.brand_id, brandName: currentBrand.brand_name }
+    }
+    if (brandMode === 'other') {
+      if (selectedOtherBrandId === '__other__') {
+        if (!otherBrandInput.trim()) return null
+        return { status: 'other', brandName: otherBrandInput.trim() }
+      }
+      if (selectedOtherBrandId) {
+        const found = brandList.find(b => b.id === selectedOtherBrandId)
+        if (found) return { status: 'confirmed', brandId: found.id, brandName: found.name }
+      }
+      return null
+    }
+    if (brandMode === 'unknown') return { status: 'unknown' }
+    return null
+  }
+
   const handleSubmit = async () => {
+    const bc = resolveBrandChoice()
+    if (!bc) return
     setSubmitting(true)
     setError('')
     try {
+      const brandPayload = bc.status === 'confirmed'
+        ? { review_brand_id: bc.brandId, review_brand_name: bc.brandName, review_brand_status: 'confirmed' }
+        : bc.status === 'other'
+        ? { review_brand_id: null, review_brand_name: bc.brandName, review_brand_status: 'other' }
+        : { review_brand_id: null, review_brand_name: null, review_brand_status: 'unknown' }
+
       const res = await fetch('/api/review/submit-authenticated', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({ salesperson_id, phase, rating, content, consentAccepted }),
+        body: JSON.stringify({ salesperson_id, phase, rating, content, consentAccepted, ...brandPayload }),
       })
       const json = await res.json()
       if (!res.ok) {
@@ -292,6 +345,59 @@ export default function WriteReviewPage() {
               </div>
             </div>
 
+            {/* 家づくり当時の住宅ブランド */}
+            <div>
+              <p className="text-xs text-gray-500 font-medium mb-2">
+                家づくり当時の住宅ブランド <span className="text-red-400">*</span>
+              </p>
+              <div className="space-y-2">
+                {currentBrand?.brand_name && (
+                  <label className={`flex items-center gap-3 px-3 py-2.5 rounded-xl border text-sm cursor-pointer transition ${
+                    brandMode === 'current' ? 'border-orange-400 bg-orange-50 text-orange-700 font-medium' : 'border-stone-200 text-gray-600 hover:border-stone-300'
+                  }`}>
+                    <input type="radio" name="brand" checked={brandMode === 'current'} onChange={() => { setBrandMode('current'); setSelectedOtherBrandId(''); setOtherBrandInput('') }} className="accent-orange-500" />
+                    <span>{currentBrand.brand_name}</span>
+                  </label>
+                )}
+                <label className={`flex items-center gap-3 px-3 py-2.5 rounded-xl border text-sm cursor-pointer transition ${
+                  brandMode === 'other' ? 'border-orange-400 bg-orange-50 text-orange-700 font-medium' : 'border-stone-200 text-gray-600 hover:border-stone-300'
+                }`}>
+                  <input type="radio" name="brand" checked={brandMode === 'other'} onChange={() => setBrandMode('other')} className="accent-orange-500" />
+                  <span>{currentBrand?.brand_name ? '別のブランド' : 'ブランドを選択'}</span>
+                </label>
+                {brandMode === 'other' && (
+                  <div className="pl-7 space-y-2">
+                    <select
+                      value={selectedOtherBrandId}
+                      onChange={(e) => { setSelectedOtherBrandId(e.target.value); if (e.target.value !== '__other__') setOtherBrandInput('') }}
+                      className="w-full text-sm text-gray-800 border border-stone-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-300"
+                    >
+                      <option value="">選択してください</option>
+                      {brandList
+                        .filter(b => !currentBrand?.brand_id || b.id !== currentBrand.brand_id)
+                        .map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                      <option value="__other__">その他（直接入力）</option>
+                    </select>
+                    {selectedOtherBrandId === '__other__' && (
+                      <input
+                        type="text"
+                        value={otherBrandInput}
+                        onChange={(e) => setOtherBrandInput(e.target.value)}
+                        placeholder="住宅ブランド名を入力"
+                        className="w-full text-sm text-gray-800 border border-stone-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-300"
+                      />
+                    )}
+                  </div>
+                )}
+                <label className={`flex items-center gap-3 px-3 py-2.5 rounded-xl border text-sm cursor-pointer transition ${
+                  brandMode === 'unknown' ? 'border-orange-400 bg-orange-50 text-orange-700 font-medium' : 'border-stone-200 text-gray-600 hover:border-stone-300'
+                }`}>
+                  <input type="radio" name="brand" checked={brandMode === 'unknown'} onChange={() => { setBrandMode('unknown'); setSelectedOtherBrandId(''); setOtherBrandInput('') }} className="accent-orange-500" />
+                  <span>わからない・覚えていない</span>
+                </label>
+              </div>
+            </div>
+
             {/* 評価 */}
             <div>
               <p className="text-xs text-gray-500 font-medium mb-2">
@@ -329,8 +435,8 @@ export default function WriteReviewPage() {
             {error && <p className="text-sm text-red-500 bg-red-50 rounded-xl px-4 py-3">{error}</p>}
 
             <button
-              onClick={() => { setPhase(phase || currentPhase.value); setStep('confirm') }}
-              disabled={rating === 0 || !content.trim()}
+              onClick={() => { setPhase(phase || currentPhase.value); setBrandChoice(resolveBrandChoice()); setStep('confirm') }}
+              disabled={rating === 0 || !content.trim() || !resolveBrandChoice()}
               className="w-full bg-orange-500 hover:bg-orange-400 disabled:bg-gray-200 disabled:text-gray-400 text-white font-bold py-4 rounded-xl transition text-sm"
             >
               入力内容を確認する
@@ -352,6 +458,14 @@ export default function WriteReviewPage() {
                 <div className="flex items-center justify-between py-3 border-b border-stone-100">
                   <p className="text-xs text-gray-400 w-16 shrink-0">フェーズ</p>
                   <p className="text-gray-700 font-medium">{PHASES.find((p) => p.value === phase)?.label}</p>
+                </div>
+                <div className="flex items-center justify-between py-3 border-b border-stone-100">
+                  <p className="text-xs text-gray-400 w-16 shrink-0">ブランド</p>
+                  <p className="text-gray-700 font-medium">
+                    {brandChoice?.status === 'confirmed' ? brandChoice.brandName
+                      : brandChoice?.status === 'other' ? brandChoice.brandName
+                      : 'わからない・覚えていない'}
+                  </p>
                 </div>
                 <div className="flex items-center justify-between py-3 border-b border-stone-100">
                   <p className="text-xs text-gray-400 w-16 shrink-0">評価</p>

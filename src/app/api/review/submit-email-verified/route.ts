@@ -55,7 +55,8 @@ export async function POST(req: NextRequest) {
     const VALID_PHASES = ['pre_contract', 'post_contract', 'after_start', 'after_handover']
 
     const body = await req.json()
-    const { token, rating, content, access_token, phase, consentAccepted } = body
+    const { token, rating, content, access_token, phase, consentAccepted,
+            review_brand_id, review_brand_name, review_brand_status } = body
 
     if (!token || !rating || !content?.trim() || !access_token) {
       return NextResponse.json({ error: '必須項目が不足しています' }, { status: 400 })
@@ -89,19 +90,28 @@ export async function POST(req: NextRequest) {
     const emailHash = await generatePepperedHash(user.email, pepper)
 
     // 投稿者（p_user_id）とメールハッシュは、上記のサーバー側トークン検証とペッパーで確定した値のみを渡す
-    const { data, error } = await serviceClient.rpc('submit_email_verified_review', {
+    const rpcParams: Record<string, unknown> = {
       p_token: token,
       p_rating: rating,
       p_content: content.trim(),
       p_email_hash: emailHash,
       p_phase: resolvedPhase,
       p_user_id: user.id,
-    })
+    }
+    if (review_brand_status) {
+      rpcParams.p_review_brand_id = review_brand_id ?? null
+      rpcParams.p_review_brand_name = review_brand_name ?? null
+      rpcParams.p_review_brand_status = review_brand_status
+    }
+    const { data, error } = await serviceClient.rpc('submit_email_verified_review', rpcParams)
 
     if (error) throw error
 
     if (data?.error === 'invalid_token') {
       return NextResponse.json({ error: 'このQRコードは無効または期限切れです' }, { status: 404 })
+    }
+    if (data?.error === 'invalid_brand_status' || data?.error === 'invalid_brand_id' || data?.error === 'brand_name_required' || data?.error === 'invalid_brand_for_other') {
+      return NextResponse.json({ error: 'ブランド情報が不正です' }, { status: 400 })
     }
 
     // RPC の戻り値 { success: true, reviewId: <uuid> } から口コミIDを取得（返さない場合は null）

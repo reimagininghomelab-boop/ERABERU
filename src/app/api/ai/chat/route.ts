@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
 
+// 【停止中】公開前の認証・レート制限・不正利用対策が整うまで停止。解除条件: docs/security-audit-2026-12-15.md
+const AI_CHAT_PAUSED = true
+
 const SYSTEM_PROMPT = `あなたはいえづくりのヒト推しの住宅営業マンマッチングアシスタントです。
 ユーザーが求める住宅営業マンの条件を、短い自然な会話で引き出してください。
 
@@ -17,6 +20,10 @@ const SYSTEM_PROMPT = `あなたはいえづくりのヒト推しの住宅営業
 {"message": "条件が把握できました！候補を探してみます。", "ready": true, "summary": "条件の要約"}`
 
 export async function POST(request: NextRequest) {
+  if (AI_CHAT_PAUSED) {
+    return NextResponse.json({ error: 'この機能は現在メンテナンス中です' }, { status: 503 })
+  }
+
   if (!process.env.OPENAI_API_KEY) {
     return NextResponse.json({ error: 'OPENAI_API_KEY が設定されていません' }, { status: 500 })
   }

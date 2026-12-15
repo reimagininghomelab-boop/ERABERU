@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
 
+// 【停止中】公開前の認証・レート制限・不正利用対策が整うまで停止。解除条件: docs/security-audit-2026-12-15.md
+const AI_CHAT_PAUSED = true
+
 export async function POST(request: NextRequest) {
+  if (AI_CHAT_PAUSED) {
+    return NextResponse.json({ error: 'この機能は現在メンテナンス中です' }, { status: 503 })
+  }
+
   if (!process.env.OPENAI_API_KEY) {
     return NextResponse.json({ error: 'OPENAI_API_KEY が設定されていません' }, { status: 500 })
   }

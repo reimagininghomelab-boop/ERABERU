@@ -128,7 +128,7 @@ function SalespersonDetailContent() {
       const [{ data: anonData }, { data: myPhaseData }] = await Promise.all([
         supabase
           .from('anonymous_reviews')
-          .select('id, rating, content, phase, source, created_at')
+          .select('id, rating, content, phase, source, created_at, review_brand_name, review_brand_status')
           .eq('salesperson_id', id)
           .eq('status', 'visible')
           .order('created_at', { ascending: false }),
@@ -834,9 +834,16 @@ function SalespersonDetailContent() {
                           )}
                         </div>
                         <p className="text-sm text-gray-700 leading-relaxed">{r.content}</p>
-                        <p className="text-xs text-gray-400 mt-1.5">
-                          {new Date(r.created_at).toLocaleDateString('ja-JP')}
-                        </p>
+                        <div className="flex items-center gap-2 mt-1.5">
+                          <p className="text-xs text-gray-400">
+                            {new Date(r.created_at).toLocaleDateString('ja-JP')}
+                          </p>
+                          {r.review_brand_status && r.review_brand_name ? (
+                            <span className="text-xs text-gray-400">| {r.review_brand_name}</span>
+                          ) : !r.review_brand_status ? (
+                            <span className="text-xs text-gray-300">| 所属情報未確認</span>
+                          ) : null}
+                        </div>
                       </div>
                     )
                   })}

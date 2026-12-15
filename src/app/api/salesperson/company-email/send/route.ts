@@ -82,8 +82,8 @@ export async function POST() {
     return NextResponse.json({ error: mapped.error }, { status: mapped.status })
   }
 
-  const sent = await sendCompanyEmailVerification(data.email, buildVerificationUrl(token))
-  if (!sent) {
+  const result = await sendCompanyEmailVerification(data.email, buildVerificationUrl(token))
+  if (!result.ok) {
     // 届いていないトークンが後から使われないよう失効させる（失効できなくても期限で無効になる）
     const { error: invalidateError } = await admin
       .from('company_email_verifications')
@@ -99,5 +99,9 @@ export async function POST() {
     )
   }
 
-  return NextResponse.json({ ok: true })
+  const responseBody: Record<string, unknown> = { ok: true }
+  if (result.delivery === 'mock') {
+    responseBody.delivery = 'mock'
+  }
+  return NextResponse.json(responseBody)
 }

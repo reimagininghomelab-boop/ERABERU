@@ -5,7 +5,7 @@ import Header from '@/components/Header'
 
 const RESULT_MESSAGES: Record<string, string> = {
   published: '会社メールアドレスを確認しました。所属会社の登録ドメインと一致したため、プロフィールが公開されました。',
-  verified_pending: '会社メールアドレスを確認しました。所属会社の登録ドメインと一致しないため、運営の確認後に公開されます。',
+  verified_pending: '会社メールアドレスの確認が完了しました。登録内容を運営が確認します。確認が完了するまで、プロフィールは一般公開されません。',
   verified: '会社メールアドレスを確認しました。',
 }
 
