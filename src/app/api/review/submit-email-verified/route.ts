@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 
-const TERMS_VERSION = 'terms_2026-06-11'
-const PRIVACY_VERSION = 'privacy_2026-06-11'
+const TERMS_VERSION = 'terms_1.0'
+const PRIVACY_VERSION = 'privacy_1.0'
 const CONSENT_TEXT_VERSION = 'review_consent_2026-06-11'
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-)
+function getAnonClient() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  )
+}
 
 function getServiceClient() {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -70,7 +72,7 @@ export async function POST(req: NextRequest) {
 
     const resolvedPhase = VALID_PHASES.includes(phase) ? phase : 'pre_contract'
 
-    const { data: { user }, error: authError } = await supabase.auth.getUser(access_token)
+    const { data: { user }, error: authError } = await getAnonClient().auth.getUser(access_token)
     if (authError || !user?.email) {
       return NextResponse.json({ error: 'メール認証が確認できませんでした。もう一度最初からお試しください。' }, { status: 401 })
     }

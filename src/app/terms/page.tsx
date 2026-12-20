@@ -255,8 +255,9 @@ export default function TermsPage() {
         </Section>
 
         <div className="mt-12 pt-6 border-t border-gray-200 text-sm text-gray-500 space-y-1">
-          <p>制定日：2026年●月●日</p>
-          <p>運営者：●●●●</p>
+          <p>制定日：2026年12月24日</p>
+          <p>バージョン：1.0</p>
+          <p>運営者：小田雄太（いえづくりのヒト推し）</p>
           <p>お問い合わせ先：ie.hitooshi@gmail.com</p>
           <div className="mt-4 flex gap-4 text-xs">
             <Link href="/commercial-transactions" className="text-teal-600 hover:underline">特定商取引法に基づく表記</Link>

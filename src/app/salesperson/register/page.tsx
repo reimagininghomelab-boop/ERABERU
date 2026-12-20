@@ -83,6 +83,7 @@ export default function SalespersonRegisterPage() {
   // Step 1
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [consentAccepted, setConsentAccepted] = useState(false)
   const [step1Loading, setStep1Loading] = useState(false)
   const [step1Error, setStep1Error] = useState('')
 
@@ -487,13 +488,14 @@ export default function SalespersonRegisterPage() {
     setStep1Error('')
     if (!email || !password) { setStep1Error('ログイン用メールアドレスとパスワードを入力してください'); return }
     if (password.length < 6) { setStep1Error('パスワードは6文字以上で入力してください'); return }
+    if (!consentAccepted) { setStep1Error('利用規約およびプライバシーポリシーへの同意が必要です'); return }
 
     setStep1Loading(true)
     try {
       const res = await fetch('/api/salesperson/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, terms_agreed: true }),
       })
 
       const data = await res.json() as { accepted?: boolean; error?: string }
@@ -539,7 +541,7 @@ export default function SalespersonRegisterPage() {
       const res = await fetch('/api/salesperson/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, terms_agreed: true }),
       })
       const data = await res.json() as { accepted?: boolean; error?: string }
       if (!res.ok) {
@@ -921,10 +923,24 @@ export default function SalespersonRegisterPage() {
                 />
               </div>
             </div>
+            <label className="flex items-start gap-3 cursor-pointer mt-2">
+              <input
+                type="checkbox"
+                checked={consentAccepted}
+                onChange={(e) => setConsentAccepted(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-orange-500 shrink-0"
+              />
+              <span className="text-xs text-stone-600 leading-relaxed">
+                <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-teal-600 hover:underline">利用規約</a>
+                および
+                <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-teal-600 hover:underline">プライバシーポリシー</a>
+                に同意して登録します。
+              </span>
+            </label>
             {step1Error && <p className="text-sm text-red-500 mt-3">{step1Error}</p>}
             <button
               onClick={handleAccountSubmit}
-              disabled={step1Loading}
+              disabled={step1Loading || !consentAccepted}
               className="w-full mt-5 bg-orange-500 hover:bg-orange-600 disabled:bg-orange-300 text-white font-bold py-4 rounded-2xl transition-colors text-sm"
             >
               {step1Loading ? '処理中...' : '確認メールを送る'}
@@ -990,6 +1006,7 @@ export default function SalespersonRegisterPage() {
                   setOtpError('')
                   setResendCountdown(0)
                   sessionStorage.removeItem('salesperson_otp_email')
+                  setConsentAccepted(false)
                 }}
                 className="block w-full text-center text-xs text-stone-400 hover:text-stone-600"
               >

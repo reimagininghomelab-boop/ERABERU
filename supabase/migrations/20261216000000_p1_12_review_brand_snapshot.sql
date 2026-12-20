@@ -303,8 +303,8 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-  c_terms    CONSTANT text := 'terms_2026-06-11';
-  c_privacy  CONSTANT text := 'privacy_2026-06-11';
+  c_terms    CONSTANT text := 'terms_1.0';
+  c_privacy  CONSTANT text := 'privacy_1.0';
   c_consent  CONSTANT text := 'review_consent_2026-06-11';
   c_ws CONSTANT text :=
     chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || chr(32)

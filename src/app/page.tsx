@@ -134,8 +134,8 @@ export default function TopPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto">
             {[
-              { icon: <ChatIcon />, title: '口コミで知る', desc: '経験者の声で評判を確認' },
-              { icon: <TargetIcon />, title: '相性で探す', desc: '自分に合うタイプで絞る' },
+              { icon: <ChatIcon />, title: '口コミで知る', desc: '経験者の評価で評判を確認' },
+              { icon: <TargetIcon />, title: '得意分野で探す', desc: '得意な家づくりで絞り込み' },
               { icon: <LockIcon />, title: '匿名で比較', desc: '勝手に担当は決まりません' },
             ].map((item) => (
               <div key={item.title} className="bg-white rounded-xl p-7 text-center">

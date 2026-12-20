@@ -6,9 +6,10 @@ export const metadata: Metadata = {
 }
 
 const rows: { label: string; value: React.ReactNode }[] = [
-  { label: '販売事業者', value: '●●●●' },
-  { label: '運営責任者', value: '●●●●' },
-  { label: '所在地', value: '●●●●（正式公開前に記載）' },
+  { label: '販売事業者', value: '小田雄太（個人事業主）' },
+  { label: '運営責任者', value: '小田雄太' },
+  { label: '所在地', value: '〒170-0013 東京都豊島区東池袋2丁目62番8号 BIGオフィスプラザ池袋1206' },
+  { label: '電話番号', value: 'ご請求があった場合には、遅滞なく開示いたします。お問い合わせ窓口までご連絡ください。' },
   { label: '連絡先', value: 'ie.hitooshi@gmail.com' },
   {
     label: 'サービス内容',
@@ -60,7 +61,6 @@ export default function CommercialTransactionsPage() {
         </div>
 
         <div className="mt-10 pt-6 border-t border-gray-200 text-xs text-gray-400 space-y-1">
-          <p>※ 事業者情報は正式公開前に確定内容へ差し替えてください。</p>
           <div className="flex gap-4 mt-3">
             <Link href="/terms" className="text-teal-600 hover:underline">利用規約</Link>
             <Link href="/privacy" className="text-teal-600 hover:underline">プライバシーポリシー</Link>

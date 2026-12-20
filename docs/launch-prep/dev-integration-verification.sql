@@ -205,10 +205,10 @@ FROM public.anonymous_reviews;
 -- S-16: salesperson_affiliation_log の記録状態
 -- ============================================================
 -- 期待: baseline レコードが既存営業分存在する
-SELECT change_type, count(*) AS n
+SELECT event_type, count(*) AS n
 FROM public.salesperson_affiliation_log
-GROUP BY change_type
-ORDER BY change_type;
+GROUP BY event_type
+ORDER BY event_type;
 
 -- ============================================================
 -- S-17: Edge Function create-checkout-session の前提（VIEWによるアクセス制御）

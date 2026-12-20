@@ -235,13 +235,10 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
-        {/* TODO: 公開前に以下を差し替えること */}
         <div className="mt-12 pt-6 border-t border-gray-200 text-sm text-gray-500 space-y-1">
-          {/* TODO: 制定日を正式公開日に差し替え */}
-          <p>制定日：2026年●月●日</p>
-          {/* TODO: 運営者の正式名称に差し替え */}
-          <p>運営者：いえづくりのヒト推し運営者</p>
-          {/* TODO: 特商法表記ページ公開時に所在地を記載 */}
+          <p>制定日：2026年12月24日</p>
+          <p>バージョン：1.0</p>
+          <p>運営者：小田雄太（いえづくりのヒト推し）</p>
           <p>所在地：<Link href="/commercial-transactions" className="text-teal-600 hover:underline">特定商取引法に基づく表記</Link>に記載</p>
           <p>連絡先：ie.hitooshi@gmail.com</p>
           <div className="mt-4 flex gap-4 text-xs">

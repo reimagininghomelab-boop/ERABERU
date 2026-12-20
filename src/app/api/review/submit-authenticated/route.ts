@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { isIP } from 'node:net'
 
-const TERMS_VERSION = 'terms_2026-06-11'
-const PRIVACY_VERSION = 'privacy_2026-06-11'
+const TERMS_VERSION = 'terms_1.0'
+const PRIVACY_VERSION = 'privacy_1.0'
 const CONSENT_TEXT_VERSION = 'review_consent_2026-06-11'
 
 function sanitizeIp(raw: string | null | undefined): string | null {

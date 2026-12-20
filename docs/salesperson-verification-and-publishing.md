@@ -20,7 +20,7 @@
 | 3 | ドメインが一致しない場合（「その他の会社」を含む）は `pending` のまま、運営（管理者）の承認を待つ |
 | 4 | 管理者が承認すれば公開できる。承認しても `is_verified` は `true` にしない |
 | 5 | 会社メールの確認状態は `company_email_verified_at` で判定する（`is_verified` だけで判定しない） |
-| 6 | 検索への公開条件は `status = 'active' AND is_visible = true` |
+| 6 | 検索への公開条件は `status = 'active' AND is_visible = true AND affiliation_status = 'affiliated'`（P1-10 で追加） |
 
 ---
 
@@ -99,9 +99,13 @@
 
 ## 5. 公開条件
 
-- 検索・一覧に表示されるのは `safe_salesperson_profiles` に含まれる営業だけで、条件は `status = 'active' AND is_visible = true`
+- 検索・一覧に表示されるのは `safe_salesperson_profiles` に含まれる営業だけで、条件は以下の **3つすべてを満たすこと**：
+  1. `status = 'active'`
+  2. `is_visible = true`
+  3. `affiliation_status = 'affiliated'`（P1-10 `20261210000000` で追加。無所属・所属変更中は非表示）
 - `is_verified` と `company_email_verified_at` は公開条件に含まない（ドメイン不一致でも、管理者が承認すれば公開される）
 - `active` でも本人が非公開（`is_visible = false`）にしていれば表示されない
+- `active` でも `affiliation_status = 'unaffiliated'` の場合は表示されない（無所属営業は `active` 昇格不可のため通常は発生しないが、ビューの多層防御として維持）
 - `pending` / `admin_hidden` / `suspended` / `rejected` は表示されない
 
 ---
@@ -195,3 +199,4 @@
 | 2026-10-30 | 営業登録の仕様を確定（一般メールでの登録可など）。この時点では「ドメインの整合が確認できない営業は検索に表示しない」としていた |
 | 2026-11（migration `20261105000000`） | 会社メールの独立した確認を導入。新規登録は `pending`、確認済み＋ドメイン一致で自動公開 |
 | 2026-11-19 | 確定方針を再確認。ドメイン不一致の営業は管理者の承認で公開できる（2026-10-30 の「検索に表示しない」を置き換え）。本書を作成 |
+| 2026-12-10（migration `20261210000000`） | P1-10: `affiliation_status` 列追加。公開条件に `affiliation_status = 'affiliated'` を追加（`safe_salesperson_profiles` WHERE 句）。無所属営業（`unaffiliated`）は `active` 昇格不可。有料開示 RPC にも同条件を適用（P1-9 `20261215000000`）。本書 1章・5章を更新 |

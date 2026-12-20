@@ -1,4 +1,6 @@
 'use client'
+// 【停止中】AIマッチング機能は停止中。API側（/api/ai/chat, /api/ai/match-agents）でも停止済み
+const AI_CHAT_PAUSED = true
 import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -628,7 +630,7 @@ function SearchContent() {
 
   // ?ai=1 で自動的にAIモーダルを開く
   useEffect(() => {
-    if (aiParam === '1' && !loading) setShowAiModal(true)
+    if (!AI_CHAT_PAUSED && aiParam === '1' && !loading) setShowAiModal(true)
   }, [aiParam, loading])
 
   const prefectures = useMemo(() =>
@@ -773,12 +775,14 @@ function SearchContent() {
           <h1 className="text-lg font-black text-gray-800">営業マンを探す</h1>
           <p className="text-xs text-gray-500 mt-0.5">口コミ・スタイル・得意分野で絞り込めます</p>
         </div>
-        <button
-          onClick={() => setShowAiModal(true)}
-          className="bg-orange-500 hover:bg-orange-400 text-white font-bold px-4 py-2 rounded-xl text-xs transition flex items-center gap-1.5 shrink-0"
-        >
-          <span>✨</span> AIに相談して探す
-        </button>
+        {!AI_CHAT_PAUSED && (
+          <button
+            onClick={() => setShowAiModal(true)}
+            className="bg-orange-500 hover:bg-orange-400 text-white font-bold px-4 py-2 rounded-xl text-xs transition flex items-center gap-1.5 shrink-0"
+          >
+            <span>✨</span> AIに相談して探す
+          </button>
+        )}
       </div>
 
       {/* スタイルフィルターバナー */}

@@ -42,6 +42,7 @@ function LoginContent() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
+  const [consentAccepted, setConsentAccepted] = useState(false)
   const [qrLinked, setQrLinked] = useState(false)
   // OTP認証（施主signup後）
   const [otpStep, setOtpStep] = useState(false)
@@ -135,7 +136,22 @@ function LoginContent() {
         }
         // fromQr の場合は onAuthStateChange が SIGNED_IN を拾って qrLinked = true にする
       } else if (mode === 'signup') {
-        const { error } = await supabase.auth.signUp({ email, password })
+        if (!consentAccepted) {
+          setError('利用規約およびプライバシーポリシーへの同意が必要です')
+          setLoading(false)
+          return
+        }
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              terms_agreed_at: new Date().toISOString(),
+              terms_version: 'terms_1.0',
+              privacy_version: 'privacy_1.0',
+            },
+          },
+        })
         if (error && !error.message.includes('already registered')) {
           setError(error.message)
         } else {
@@ -314,6 +330,7 @@ function LoginContent() {
                   setError('')
                   setResendCountdown(0)
                   sessionStorage.removeItem('buyer_otp_email')
+                  setConsentAccepted(false)
                 }}
                 className="block w-full text-center text-xs text-gray-400 hover:text-gray-600"
               >
@@ -357,12 +374,29 @@ function LoginContent() {
 
               {mode === 'signup' && <p className="text-xs text-gray-500">{DUPLICATE_ACCOUNT_NOTICE}</p>}
 
+              {mode === 'signup' && (
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={consentAccepted}
+                    onChange={(e) => setConsentAccepted(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 accent-orange-500 shrink-0"
+                  />
+                  <span className="text-xs text-gray-600 leading-relaxed">
+                    <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-teal-600 hover:underline">利用規約</a>
+                    および
+                    <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-teal-600 hover:underline">プライバシーポリシー</a>
+                    に同意して登録します。
+                  </span>
+                </label>
+              )}
+
               {error && <p className="text-sm text-red-500">{error}</p>}
               {message && <p className="text-sm text-green-600">{message}</p>}
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || (mode === 'signup' && !consentAccepted)}
                 className="w-full bg-orange-500 hover:bg-orange-400 disabled:bg-orange-300 text-white font-bold py-3 rounded-xl transition text-sm"
               >
                 {loading ? '処理中...' : mode === 'login' ? 'ログイン' : mode === 'signup' ? 'アカウントを作成' : 'リセットメールを送る'}
@@ -378,7 +412,7 @@ function LoginContent() {
               </button>
             )}
             <button
-              onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(''); setMessage('') }}
+              onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(''); setMessage(''); setConsentAccepted(false) }}
               className="w-full text-center text-sm text-gray-400 hover:text-gray-600 transition mt-3"
             >
               {mode === 'login' ? 'アカウントをお持ちでない方はこちら →' : 'ログインはこちら →'}

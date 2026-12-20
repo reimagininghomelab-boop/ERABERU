@@ -20,11 +20,13 @@
   クエリはビュー所有者（postgres）権限で実行され、**ベーステーブルの RLS・カラム権限を迂回する**。
 - したがってセキュリティ境界は RLS ではなく、次の2点である：
   1. **ビュー定義に含める列**（安全列のみ）
-  2. **WHERE 句** `status = 'active' AND is_visible = true`
+  2. **WHERE 句** `status = 'active' AND is_visible = true AND affiliation_status = 'affiliated'`
+     （P1-10 `20261210000000` で `affiliation_status` 条件を追加。多層防御）
 - 公開してよい安全列：
-  `id, company_name, status, is_verified, department, core_city, area_prefecture,
-   available_prefectures, specialty_styles, sales_styles, qualifications,
-   ai_summary, name_initials(マスク済)`
+  `id, company_name（COALESCE(companies.name, sp.company_name)）, status, is_verified, department,
+   core_city, area_prefecture, available_prefectures, specialty_styles, sales_styles,
+   qualifications, ai_summary, name_initials(マスク済)`
+  - `company_name` は P1-10 で `LEFT JOIN companies` に変更。ブランド/FC会社名を返す。
 - `profile_image_url` は **有料開示列**のため VIEW では `NULL::text` で固定。
   ストレージパスは `get_unlocked_salesperson_profile` / `get_my_unlocked_salesperson_profiles`
   の SECURITY DEFINER RPC 経由でのみ返す。フロントエンドは RPC 取得後に
@@ -45,6 +47,17 @@
 - `get_unlocked_salesperson_profile(p_agent_id)` … 決済済みバイヤー向け（単一）
 - `get_my_unlocked_salesperson_profiles()` … 決済済みバイヤー向け（一覧）
 - `get_salesperson_name_for_reviewer(p_salesperson_id)` … オファー/口コミ実績のある投稿者向け
+
+P1-9 (`20261215000000`) で上記3 RPC にいずれも `status = 'active' AND affiliation_status = 'affiliated'`
+の条件を追加。suspended / rejected / unaffiliated の営業への開示後アクセスを DB レベルで遮断する。
+（`is_visible = false` は購入済み情報の閲覧では許容。新規開示は safe_salesperson_profiles で防止済み）
+
+### is_salesperson_viewable_by_buyer（P1-9 追加ヘルパー）
+
+- **目的**: 上記 `active + affiliated` 条件のロジックを一元化し、RLS ポリシーでも再利用可能にする。
+- **権限**: `SECURITY DEFINER`・`authenticated` 専用（anon / PUBLIC は EXECUTE 剥奪）。
+- **利用箇所**: `anonymous_reviews` / `contract_reviews` の RLS ポリシー（P1-9 更新）で使用。
+- 署名: `is_salesperson_viewable_by_buyer(p_salesperson_id uuid) RETURNS boolean`
 
 ## ベーステーブル直参照の制約（2026-07-05 P0 修正後）
 

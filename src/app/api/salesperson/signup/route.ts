@@ -60,11 +60,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'リクエスト形式が不正です' }, { status: 400 })
   }
 
-  const { email, password } = body
+  const { email, password, terms_agreed } = body
 
   const emailStr = typeof email === 'string' ? email.trim().toLowerCase() : ''
   const passwordStr = typeof password === 'string' ? password : ''
 
+  if (terms_agreed !== true) {
+    return NextResponse.json({ error: '利用規約およびプライバシーポリシーへの同意が必要です' }, { status: 400 })
+  }
   if (!emailStr || !EMAIL_PATTERN.test(emailStr) || emailStr.length > 254) {
     return NextResponse.json({ error: 'メールアドレスを入力してください' }, { status: 400 })
   }
@@ -105,13 +108,17 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  // アカウント作成
+  // アカウント作成（同意情報はサーバー側で設定する）
   const { error: createError } = await admin.auth.admin.createUser({
     email: emailStr,
     password: passwordStr,
     email_confirm: false,
     app_metadata: { account_type: 'salesperson' },
-    user_metadata: {},
+    user_metadata: {
+      terms_agreed_at: new Date().toISOString(),
+      terms_version: 'terms_1.0',
+      privacy_version: 'privacy_1.0',
+    },
   })
 
   if (createError) {
