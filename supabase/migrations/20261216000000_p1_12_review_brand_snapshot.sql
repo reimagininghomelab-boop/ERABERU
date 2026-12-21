@@ -144,6 +144,8 @@ AS $$
 $$;
 
 REVOKE ALL ON FUNCTION public.get_review_target_brand(uuid) FROM PUBLIC;
+-- 関数用デフォルト権限（postgres / public スキーマ）が anon に EXECUTE を付与する環境があるため、明示的に剥奪する
+REVOKE ALL ON FUNCTION public.get_review_target_brand(uuid) FROM anon;
 GRANT EXECUTE ON FUNCTION public.get_review_target_brand(uuid) TO authenticated;
 
 -- ============================================================

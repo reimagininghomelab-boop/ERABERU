@@ -1,7 +1,7 @@
 # 本番反映計画
 
 **作成日**: 2026-12-15
-**最終改訂**: 2026-12-21（コミット準備完了）
+**最終改訂**: 2026-12-21（本番 DB migration 18本完了・Phase 7 実行準備）
 **目標**: 12/24 有料化（最低目標: 安全な一般公開）
 
 ---
@@ -11,32 +11,42 @@
 - [x] dev統合検証SQL（dev-integration-verification.sql）の全項目PASS（2026-12-17）
 - [x] テストデータクリーンアップ完了（2026-12-17）
 - [x] P1-10-3-3 STEP6 最終報告完了（2026-12-17）
-- [ ] 本番反映に必要な管理対象ファイルのコミット（§2。AGENTS.md は対象外）
-- [x] 最終ビルド（§3 Phase 0）（2026-12-18 PASS・32ページ）
+- [x] 本番反映に必要な管理対象ファイルのコミット（§2。AGENTS.md は対象外）（2026-12-21 コミット df3fa96 完了・push 済み）
+- [x] 本番反映直前バックアップ取得確認（2026-12-21 04:16:00 JST PHYSICAL バックアップ完了確認済み・PITR 無効）
+- [x] 本番直前確認 SQL（§3 Phase 1）実行・全項目 PASS（2026-12-21 PC-01〜09 PASS・backup_delta 0件・Phase 1b 退避完了）
+- [x] 本番 DB migration 全17ファイル（Phase 2〜6）適用・検証完了（2026-12-21・§3 本番適用記録）
+- [ ] Phase 7 コードデプロイ（別途承認）
+- [x] **公開前必須**: プロフィール画像の閲覧制御の是正（migration `20261221000000`）の本番適用（§12-2）。dev 検証 4工程 PASS・本番適用・確認 PASS（2026-12-21）
+- [x] 本番 DB migration 合計18本（当初17本＋追加1本）適用・検証完了。現時点で把握している一般公開前必須の DB 修正はすべて完了（2026-12-21）
+- [x] 最終ビルド（§3 Phase 0）（2026-12-18 PASS・32ページ）。2026-12-21 に最新状態で再実施し PASS（Next.js 16.5.2・TypeScript PASS・32ページ・エラーなし。df3fa96 以降の差分は docs・migration・TODO だけで、アプリコードは df3fa96 と同一）
 - [x] 法的ページ：確定済み事業者情報反映・規約バージョン同期（2026-12-18 完了：事業者名 小田雄太・制定日/適用開始日 2026年12月24日・terms_1.0 / privacy_1.0）
 - [x] 法的ページ最終確定：所在地記載（2026-12-18 完了：〒170-0013 東京都豊島区東池袋2丁目62番8号 BIGオフィスプラザ池袋1206）
 
-### ユーザー確認済み事項（2026-12-18）
+### ユーザー確認済み事項（2026-12-18 / 2026-12-21 追記）
 
 | 区分 | 内容 |
 |---|---|
-| Vercel | Node.js 24.x・Production ブランチ main・現行本番 dff3e2d |
-| Vercel 環境変数 | NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY / OPENAI_API_KEY を Production 限定に変更（値は不変）。その他の変数のスコープは未確認 |
-| Vercel Preview | Branch Tracking OFF・旧 Preview（0ce6254）削除・Production デプロイ3件維持・再デプロイ未実施 |
-| Supabase | Pro 移行済み・物理バックアップ7件（最新 2026-12-18 00:47 JST）・Storage objects は対象外・**PITR 未確認**・復元操作未実施 |
-| 本番 Edge Function | create-checkout-session のデプロイ済みコードで `UNLOCK_PAUSED = true`・Checkout Session 作成前に 503。HTTP 応答は本番スモークテストで確認 |
+| Vercel | Node.js 24.x・Production ブランチ main・現行本番 dff3e2d・GitHub 連携済み |
+| Vercel 自動デプロイ | main push → Production 自動デプロイ有効。Auto-assign Custom Production Domains: Enabled。本番ドメイン: ie-hitooshi.jp |
+| Vercel Preview | Branch Tracking OFF・Preview 環境の環境変数なし・Deploy Hooks なし |
+| Vercel 環境変数 | NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY / OPENAI_API_KEY / RESEND_API_KEY / EMAIL_HASH_PEPPER / COMPANY_EMAIL_FROM / NEXT_PUBLIC_SITE_URL を Production スコープに確認済み（2026-12-21） |
+| Supabase | Pro 移行済み・定期バックアップ有効・PITR: **無効**・物理バックアップ最新: 2026-12-20 04:16 JST・Storage objects はバックアップ対象外 |
+| Supabase 連携 | GitHub Integration: **未接続**・Vercel Integration: **未接続**（main push による migration 自動適用・Edge Function 自動デプロイはなし） |
+| 本番 Edge Function | create-checkout-session のデプロイ済みコードで `UNLOCK_PAUSED = true`。HTTP 応答は本番スモークテストで確認 |
+| 自動デプロイ設定 | .github/workflows なし・supabase/config.toml に CI フックなし → **main push で自動実行される処理は Vercel Production デプロイのみ** |
 
-### 確認済み追加事項（2026-12-18）
+### 確認済み追加事項（2026-12-18 / 2026-12-21）
 
 - Vercel Pro 移行: **完了**（商用利用可能）
 - Vercelプロジェクト名称変更: **公開後移管**
 - Stripe 本番環境有効化: **中断中**（顧客サポート電話番号の登録画面で中断。事業専用電話番号取得後に再開）
-- 最終ビルド: **PASS（2026-12-18 32ページ）**。`npm run build` = `next build`（同等）
+- 最終ビルド: **PASS（2026-12-21 32ページ）**。`npm run build` = `next build`（同等）
+- コミット完了: **df3fa96**（branch: migration/pc-backup・push 済み）
 
 ### 未確認事項
 
 - Stripe test/live 環境・price ID（`price_1TJaCs2NjGKceYcpO5dp3nS2` が test/live かは Stripe Dashboard で確認要）
-- PITR の有無
+- 次回バックアップ（2026-12-21 04:16 JST 頃）取得完了の確認（本番反映直前に要確認）
 
 ## 2. コミット対象ファイル
 
@@ -113,7 +123,7 @@ DB を先に適用し、その後コードをデプロイする。旧コード�
 ### 本番反映方針
 
 - **基本方針**: DB 先行・コード後行。旧コードは新 DB と互換のため、migration 適用後も旧コードが稼働を継続できる
-- **実行順序の最終確定**: §3 Phase 1（本番事前確認）後に Vercel/Supabase 設定を確認してから確定する
+- **実行順序**: Vercel/Supabase 設定確認済み（2026-12-21）。§3 の手順で確定
 - **公開営業 0 名は阻害条件ではない**: 本番に公開中の営業がいない状態でも本番反映を進める
 - **営業登録と口コミ収集は並行**: 本番反映後、営業登録・QR 口コミ収集を本番デプロイと並行して進める
 
@@ -121,7 +131,7 @@ DB を先に適用し、その後コードをデプロイする。旧コード�
 
 ### Phase 0: 最終ビルド（ローカル）
 
-**2026-12-18 PASS（32ページ全生成・エラーなし・TypeScript PASS）**
+**2026-12-18 PASS（32ページ全生成・エラーなし・TypeScript PASS）／2026-12-21 再実施 PASS（同条件・32ページ）**
 
 1. `npm run dev` を停止する（`.next` を共有するため）
 2. ローカルの env ファイルが `.env.development.local` のみであることを確認（`.env.production.local`・`.env.local`・`.env` が存在しないこと）
@@ -132,7 +142,7 @@ DB を先に適用し、その後コードをデプロイする。旧コード�
 
 ### Phase 1: 本番事前確認（読み取り専用）
 
-実施時間帯: 深夜。日次バックアップ（00:47 JST 頃）の直後に開始すると、バックアップ復元時の消失範囲が最小になる。
+実施時間帯: 深夜。日次バックアップ（04:16 JST 頃）の直後に開始すると、バックアップ復元時の消失範囲が最小になる。開始前に Supabase Dashboard → Backups で当日バックアップの完了を確認すること（PITR 無効のため物理バックアップが唯一の復元ポイント）。
 
 本番 SQL Editor で以下を全体選択して1回で実行する。出力は件数・名称・定義のみ（氏名・メール・トークン・ハッシュは出力しない）。
 
@@ -250,6 +260,39 @@ ORDER BY check_id;
 | PC-08 | VIEW 定義の相違（CREATE OR REPLACE VIEW がエラー） | 中断・結果を共有 |
 | PC-09 | — | 件数のみ記録 |
 
+### Phase 1 補足: バックアップ後のデータ変動確認（2026-12-21 追加・列存在確認済み）
+
+最新バックアップ（2026-12-21 04:16 JST / UTC 2026-12-20 19:16:00）以降の変化を確認する。PC-05 の基準値（salesperson=1・anonymous_reviews=0・unlocked_profiles=0）と照合し、想定外の変動があれば内容を確認してから migration を開始すること。
+
+**制約**: `salesperson_profiles.updated_at` は本番 DB に存在しない（P1-10 適用前）ため、既存行の更新・削除は検出できない。新規行（INSERT）のみ `created_at` で確認する。`unlocked_profiles.created_at` の存在が未確認のため、こちらも COUNT(*) との差分で確認する。
+
+```sql
+-- バックアップ後（UTC 2026-12-20 19:16:00 以降）の新規データ確認
+-- salesperson_profiles.created_at: 存在確認済み
+-- anonymous_reviews.created_at: 存在確認済み
+-- unlocked_profiles: created_at 未確認のため COUNT(*) のみ（2026-12-18 PC-05 baseline=0）
+-- 既存行の更新・削除は検出不可（制約明記）
+SELECT
+  'backup_delta' AS check_id,
+  jsonb_build_object(
+    'backup_utc', '2026-12-20T19:16:00Z',
+    'new_salesperson_profiles_since_backup', (
+      SELECT count(*) FROM public.salesperson_profiles
+      WHERE created_at > '2026-12-20T19:16:00Z'
+    ),
+    'new_anonymous_reviews_since_backup', (
+      SELECT count(*) FROM public.anonymous_reviews
+      WHERE created_at > '2026-12-20T19:16:00Z'
+    ),
+    'unlocked_profiles_total', (
+      SELECT count(*) FROM public.unlocked_profiles
+    ),
+    'note', '既存行の更新・削除は検出不可。PC-05 baseline: salesperson=1, anonymous_reviews=0, unlocked_profiles=0'
+  ) AS result;
+```
+
+期待値: 新規登録0・新規口コミ0・unlocked_profiles_total=0。値があれば内容を確認してから続行する（本番営業テスト等の事前認識があれば許容）。
+
 ### PC-07 詳細（2026-12-18 ADD-03〜06 確認済み）
 
 | 関数 | 残存バージョン | 権限 | migration #15 の影響 | 判定 |
@@ -284,23 +327,70 @@ SELECT tablename, policyname, cmd, roles, qual, with_check
 -- 公開ビュー定義
 SELECT pg_get_viewdef('public.safe_salesperson_profiles'::regclass, true);
 
+-- ビューの権限・オプション（復旧時の参照用）
+-- relacl: NULL = デフォルト権限のまま変更なし。値があれば "role=privilege/grantor" 形式
+-- reloptions: security_invoker 等のビューオプション（NULL = 設定なし）
+SELECT c.relname AS view_name,
+       r.rolname AS owner,
+       pg_catalog.array_to_string(c.relacl, E'\n') AS acl,
+       c.reloptions
+  FROM pg_class c
+  JOIN pg_roles r ON r.oid = c.relowner
+ WHERE c.relkind = 'v'
+   AND c.relnamespace = 'public'::regnamespace
+ ORDER BY c.relname;
+
 -- companies（#6 で domains を上書きするため）
 SELECT id, name, domains FROM public.companies ORDER BY name;
 ```
+
+**Phase 1b 補足**: 関数の SECURITY DEFINER / INVOKER は `pg_get_functiondef()` の出力に含まれる。ビューの security_invoker 等のオプションは `pg_get_viewdef()` には含まれないため、`reloptions` で取得する（上記クエリに追加済み）。
 
 ### Phase 2〜6: migration 適用（タイムスタンプ順＝dev 検証済みの順序）
 
 各ファイルを **1つずつ** SQL Editor で実行する（#11+#12 のみ一括）。各ファイル冒頭・末尾の確認クエリと、以下の完了条件を確認してから次へ進む。
 
+**実行方針（2026-12-21 確定）**: 全ファイルを明示的な `BEGIN;` 〜 `COMMIT;` で囲んで実行する（ファイル内に BEGIN/COMMIT はなく、非トランザクション文もないことを確認済み）。#11+#12 は1つの `BEGIN;` 〜 `COMMIT;` で囲む。
+
 **共通の中断条件**: ERROR 発生（当該ファイルは自動でロールバックされる）・確認結果が期待値と異なる・予定時間超過。中断時は次の Phase に進まない。旧コードは新 DB と互換のため稼働を継続できる。
 
 | Phase | 実行 | 完了条件 |
 |---|---|---|
-| 2 DDL | #1 → #2 → #3 → #4 → #5 | companies 14列（#1 の確認クエリ）・anon/authenticated の列権限に admin_note / verification_source_url が含まれない・新3テーブルの RLS 有効 |
+| 2 DDL | #1 → #2 → #3 → #4 → #5 | companies **15列**（既存の id / name / domains / created_at ＋ 追加11列。当初の14列は本番の既存列 created_at を数えていなかった。2026-12-21 訂正）・anon/authenticated の列権限に admin_note / verification_source_url が含まれない・新3テーブルの RLS 有効 |
 | 3 データ | #6 → **#6b** → #7 → #8 → #9 | company_key 付与 = **70**（#6 で 8社・#6b で 12社）・brands = 20・company_brands = **76**・company_licenses = **65**（1件でも不足すれば中断） |
 | 4 認証・所属 | #10 → `BEGIN;` #11 全文 #12 全文 `COMMIT;` → #13 | #11/#12 の自己検証（DO ブロック）通過・affiliation_log の baseline 件数 = PC-05 の salesperson_total・safe_salesperson_profiles 件数 = PC-05 の safe_view |
 | 5 P1-9 | #14 | anonymous_reviews の購入者向け SELECT ポリシーが新定義の1件のみ・contract_reviews の購入者向け SELECT ポリシーが新定義の1件のみ |
 | 6 P1-12 | #15 → #16 | 末尾の自己検証 ASSERT 全通過（#15）・#16 は REVOKE/GRANT 確認 |
+
+**本番適用記録（2026-12-21）**
+
+| # | 結果 | 実測 |
+|---|---|---|
+| 1 | **PASS** | BEGIN〜COMMIT で正常終了。column_count=15（既存の created_at を含む）・追加11列あり・anon/authenticated の SELECT 可能列は12（admin_note / verification_source_url なし）・テーブル全体の権限0・companies=20・verification_status={"unverified":20} |
+| 2 | **PASS** | BEGIN〜COMMIT で正常終了。brands 11列・RLS 有効・ポリシー2件・anon/authenticated の SELECT 可能列10（notes なし）・テーブル全体の権限0・service_role 7種・0行 |
+| 3 | **PASS** | BEGIN〜COMMIT で正常終了。company_brands 9列・RLS 有効・ポリシー2件・制約5件（CHECK / FK 2件 / PK / UNIQUE）・インデックス4件・anon/authenticated の SELECT 可能列6（秘匿3列なし）・テーブル全体の権限0・service_role 7種・0行 |
+| 4 | **PASS** | BEGIN〜COMMIT で正常終了。company_licenses 13列・RLS 有効・ポリシー2件・制約4件（CHECK 2件 / FK / PK）・インデックス2件・anon/authenticated の SELECT 可能列11（秘匿2列なし）・テーブル全体の権限0・service_role 7種・0行 |
+| 5 | **PASS** | BEGIN〜COMMIT で正常終了。salesperson_profiles に brand_id（uuid / NULL 可・FK brands(id)）・application_brand_name（text / NULL 可）・追加列の anon/PUBLIC 権限0・safe view 14列・salesperson=1・brand_id 非NULL 0・safe view 0行 |
+| Phase 2 | **完了** | #1〜#5 全 PASS（2026-12-21） |
+| 6 | **PASS** | BEGIN〜COMMIT で正常終了。companies=70・key=58（R 8社: R001/R002/R003/R004/R010/R011/R016/R018、S 50社）・既存20行維持・key NULL 12社（予定の12社と一致）・名称重複0・status={verified 7, unverified 62, needs_review 1}・key ありで domains 空=21・salesperson=1（company_id あり0）・既存20社の id/name が Phase 1b の退避データと全件一致 |
+| 6b | **PASS** | BEGIN〜COMMIT で正常終了。companies=70・key=70（R 20社 / S 50社 / NULL 0）・R001〜R020 欠落なし・法人番号の重複0・status={verified 18, needs_review 2, unverified 50}・key ありで domains 空=23・salesperson=1（company_id あり0）・補完した12社のキー/法人番号/status/domains が全件期待値どおり・既存20社の id/name が Phase 1b と全件一致 |
+| 7 | **PASS** | BEGIN〜COMMIT で正常終了。brands=20（キーの重複なし・B001〜B020 欠落なし）・business_model={direct 8, franchise 3, group_sales 5, mixed 4}・company_brands=0 |
+| 8 | **PASS** | BEGIN〜COMMIT で正常終了。company_brands=76（組み合わせの重複なし）・関係のある会社70/ブランド20・関係のない会社0/ブランド0・relationship={operator 20, sales_company 36, group 8, franchise 7, direct 5}・会社の種類別={R 25, S 51}・companies=70・brands=20 |
+| 9 | **PASS** | BEGIN〜COMMIT で正常終了。company_licenses=65（重複0）・対象19社・許可のない R-key 会社=["R001"]（想定どおり）・S-key 会社分0・#6b で補った12社分44件・license_type={architect_office 26, construction 21, real_estate 18}・status={verified 49, needs_review 16} |
+| 10 | **PASS** | BEGIN〜COMMIT で正常終了。対象関数は3件のみ（別シグネチャなし・全件 SECURITY INVOKER・search_path 空）・confirm_company_email を実行できるのは service_role のみ・company_brands による検証あり・**prevent_salesperson_company_change が brand_id / application_brand_name を保護（#5 以降の一時的なブランド書き換えリスクを解消）**・トリガー2件（block_company_self_change BEFORE / invalidate_tokens_on_affiliation_change AFTER）有効・authenticated の salesperson_profiles 権限は SELECT/UPDATE のみ・company_email_verifications のクライアント権限0・salesperson=1（pending、is_verified 0、ブランド設定0）・未使用トークン0 |
+| 11+12 | **PASS** | BEGIN＋#11全文＋#12全文＋COMMIT の1トランザクションで正常終了。affiliation_status（NOT NULL DEFAULT 'affiliated'）・application_fc_type 追加、company_name の NOT NULL 解除、CHECK 4件・既存営業1名（affiliated / pending / fc NULL / company_name あり / is_verified 0 / ブランド設定0）・再定義3関数（SECURITY INVOKER・search_path 空・confirm を実行できるのは service_role のみ・所属状態を自動認証の条件に追加・prevent が4項目を保護・invalidate が新しい列も対象）・salesperson_profiles のトリガー4件有効・公開ビュー14列（affiliation 条件あり・reloptions null・0行・Phase 1b との差分は affiliation 条件の追加のみ）・salesperson_affiliation_log 24列（RLS 有効・ポリシー0・API ロールからのテーブル/シーケンス権限なし・保護トリガー2件）・record 関数（SECURITY DEFINER・owner postgres・API ロールの実行不可）・baseline 1件・未使用トークン0 |
+| 13 | **PASS** | BEGIN〜COMMIT で正常終了。salesperson_profiles_department_by_affiliation_check（検証済み・定義は期待値どおり）・無所属で部門ありの行0・所属関連の CHECK 5件・salesperson=1（pending / affiliated / is_verified 0）・baseline 1・所属変更記録の総数1・safe view 0行・authenticated の salesperson_profiles 権限は SELECT/UPDATE のみ |
+| Phase 4 | **完了** | #10〜#13 全 PASS。#11/#12 の自己検証を通過・baseline 件数 1 = PC-05 の salesperson_total・safe view 0行 = PC-05 の safe_view（2026-12-21） |
+| Phase 3 | **完了** | #6〜#9 全 PASS。companies=70（key あり70）・brands=20・company_brands=76・company_licenses=65・salesperson=1（company_id あり0）・safe view 0行（2026-12-21） |
+| 14 | **PASS** | BEGIN〜COMMIT で正常終了。事前確認: ヘルパー関数なし・offers に buyer_id / salesperson_id あり・件数 unlocked 0 / anonymous_reviews 0 / contract_reviews 0 / offers 0 / salesperson 1。適用後: 対象関数4件のみ（別シグネチャなし・全件 SECURITY DEFINER・SQL・search_path 空・active かつ affiliated の条件あり・戻り値は旧定義と同一・auth.uid() 判定は RPC 3件のみ・ヘルパーは STABLE）・4関数とも anon 実行不可・PUBLIC 付与なし・authenticated / service_role 実行可（**get_salesperson_name_for_reviewer の anon / PUBLIC 実行権限を剥奪**）・購入者向け SELECT ポリシー2件（authenticated 対象・状態判定/購入記録/visible または approved の条件あり）・anonymous_reviews 7件 / contract_reviews 5件で予定の構成と一致・3テーブルの RLS 有効・データ件数は事前確認と一致・safe view 0行 |
+| Phase 5 | **完了** | #14 PASS。非 active・無所属の営業について、購入済み施主の実名・プロフィール・口コミ取得を DB で遮断（2026-12-21） |
+| Phase 6 事前確認 | **停止 → #15 修正** | check_asserts=on・postgres / public の関数用デフォルト権限に **anon=X を含む**（`{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}`）・新規列0・get_review_target_brand なし・対象オーバーロードは予定の6件・anonymous_reviews に対する anon / authenticated のテーブル単位の権限（SELECT / INSERT / UPDATE / DELETE）はすべて false・件数 anonymous_reviews 0 / review_consents 1 / salesperson 1。停止条件に該当したため #15 は**未実行**。§10 BUG-02 の修正（#15 に REVOKE を1文追加）を承認済み。DB は事前確認の時点から変更なし |
+| 15 | **PASS** | 修正後の #15（603行・BUG-02 修正を含む）を BEGIN〜COMMIT で実行し、正常終了（ASSERT による自己検証を通過） |
+| 16 | **PASS** | BEGIN〜COMMIT で正常終了。#15 と #16 の適用後に、まとめて次を確認: anonymous_reviews の追加8列は型・NULL 可・デフォルトなしが期待値どおり、CHECK 3件は検証済み・追加列の anon 権限はすべて false。authenticated の SELECT は review_brand_name / review_brand_status のみ、INSERT / UPDATE はすべて false・関数は予定の7シグネチャで、全件 SECURITY DEFINER。実行権限は確定済みの期待値どおり（get_review_target_brand は anon false / authenticated true / service_role true / PUBLIC なし）。旧10引数版・旧6引数版は存在しない・13引数版の定数は terms_1.0 / privacy_1.0 / review_consent_2026-06-11 で、旧定数は含まれない・件数は anonymous_reviews 0 / 追加列が NULL でない行 0 / review_consents 1（事前確認と同じ）/ salesperson 1 / safe view 0行・RLS 有効・ポリシー7件 |
+| Phase 6 | **完了** | #15・#16 PASS。BUG-01・BUG-02 の修正を本番 DB に適用（2026-12-21） |
+| **本番 DB migration** | **全17ファイル 適用・検証完了** | #1〜#16 と #6b（Phase 2〜6）。全件 BEGIN〜COMMIT で実行し、全件 PASS（2026-12-21）。migration 統合の追加検証は不要（ユーザー判断）。次工程の Phase 7（main への統合・Vercel デプロイ）は別途承認を得る |
+| 18（追加） | **PASS** | `20261221000000_restrict_profile_image_access.sql`（§12-2）。BEGIN〜COMMIT で正常終了（前提確認・自己検証を通過）。適用後の構造確認: `Public read profile images` 削除済み・ポリシーは5件（営業本人向け4件・購入者向け1件を維持）・読み取りを許可するポリシーは予定の2件・関数に active かつ affiliated の判定あり・関数 ACL は postgres / authenticated / service_role を維持（anon false / authenticated true / service_role true）・バケットは private のまま・購入記録0件・画像オブジェクト0件 |
+| **本番 DB migration（最終）** | **合計18本 適用・検証完了** | 当初予定の17本（#1〜#16・#6b）と、追加の1本（#18 プロフィール画像の閲覧制御）。全件 PASS（2026-12-21）。**現時点で把握している、一般公開前に必須の DB 修正はすべて完了** |
 
 Phase 3 完了確認:
 
@@ -318,10 +408,23 @@ SELECT
 
 ### Phase 7: コードデプロイ（Vercel）
 
-1. ユーザーが `migration/pc-backup` を push する
-2. `main` へ fast-forward merge して push する（origin/main = dff3e2d は HEAD の祖先。`migration/pc-backup` への push だけでは本番に反映されない）
-3. Vercel の Production デプロイ成功を確認する
+**前提**: migration/pc-backup push 済み（df3fa96）。origin/main は dff3e2d で df3fa96 の祖先。
+
+**追加の前提（2026-12-21）**: BUG-02 で修正した #15、追加 migration #18、その検証 SQL、本番反映の記録（本ファイル・TODO.md）が未コミット。main へ統合する前に、ユーザーの承認を得てコミットし、migration/pc-backup に push しておく（リポジトリの migration を本番に適用した内容と一致させるため）。2026-12-21 の確認時点: origin/main = dff3e2d、origin/migration/pc-backup = HEAD = df3fa96、origin/main は HEAD の祖先で fast-forward できる。
+
+1. `main` へ fast-forward merge して push する:
+   ```bash
+   git checkout main
+   git merge --ff-only migration/pc-backup
+   git push origin main
+   ```
+   - `migration/pc-backup` への push だけでは本番に反映されない
+   - main push → Vercel が自動で Production デプロイを開始する
+2. Vercel Dashboard で Production デプロイ成功（✓ Ready）を確認する
+3. 本番ドメイン（ie-hitooshi.jp）が新コードで応答することを確認する
 4. **停止フラグ4件（UNLOCK_PAUSED / OFFERS_PAUSED / AI_INTRO_PAUSED / AI_CHAT_PAUSED）は true のまま**（解除は別工程）
+
+**Edge Function について**: Supabase GitHub Integration は未接続のため、main push で Edge Function の自動デプロイは発生しない。create-checkout-session は現行の UNLOCK_PAUSED=true 版が維持される。
 
 ### Phase 8: 本番スモークテスト
 
@@ -358,7 +461,7 @@ SELECT
 - #16 (BUG-01 fix): Vercel rollback と組み合わせた場合のみ必要（上記「スモークテストで重大障害」参照）
 
 **バックアップ復元の制約**:
-- PITR は未確認のため、使えない前提とする
+- PITR: **無効**（2026-12-21 確認済み）。物理バックアップからの復元のみ可能
 - 物理バックアップから復元すると、バックアップ時刻以降の書き込み（新規登録・口コミ・決済記録・auth）はすべて失われる
 - Storage のファイル本体はバックアップ対象外。復元後に storage.objects のメタデータと実ファイルが食い違う可能性がある（未確認）
 
@@ -462,6 +565,40 @@ SELECT
   - API側: route.ts 定数（TERMS_VERSION=terms_1.0）コード確認済み・RPC実測と区別記録
   - クリーンアップ: 検証用口コミ2件・同意記録 0件（ID完全一致削除確認）
 - **production デプロイ時の注意**: #15 適用後〜#16 適用まで、ログイン済み施主の口コミ投稿が失敗する可能性がある。#15→#16→コードデプロイを同一セッションで完了させること（既存計画と同様）
+- **本番 DB の修正完了（2026-12-21）**: #15・#16 を適用し、13引数版 RPC の定数が terms_1.0 / privacy_1.0 / review_consent_2026-06-11 であることを確認した（P6-04 PASS）
+- **旧コードと DB の一時的な不整合（Phase 7 のデプロイ完了まで残る）**: 本番で稼働中の旧コード（dff3e2d）は `terms_2026-06-11` / `privacy_2026-06-11` を送るため、ログイン済み施主の口コミ投稿は `invalid_consent_version` で失敗する。QR 口コミは成功するが、同意記録には旧コードの定数（2026-06-11 版）が入る（現行の本番と同じ動作）。本番には投稿資格を持つ施主がいない（offers 0・口コミ 0）ため実害はない。Phase 7 のデプロイで解消する
+
+### BUG-02: 本番の関数用デフォルト権限により #15 の自己検証が失敗する → 修正済み・本番 DB 適用完了（2026-12-21）
+
+- **本番 DB の修正完了（2026-12-21）**: 修正後の #15 を適用し、ASSERT を通過した。get_review_target_brand は anon false / authenticated true / service_role true / PUBLIC 付与なし（P6-03 PASS）。修正した #15 ファイルは未コミット（Phase 7 の前にコミットが必要）
+
+- **発見**: 2026-12-21 Phase 6 の事前確認（本番 SQL Editor・読み取りのみ）
+- **本番と dev のデフォルト権限の差異**:
+  - 本番: postgres が public スキーマに作成する関数には、デフォルト権限として `{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}` が付く（実測）
+  - dev: #15 の自己検証（get_review_target_brand は anon 実行不可）が通過し、P1-12 検証でも anon=false だった。このため anon を含まないと推定する。dev の `pg_default_acl` そのものは未確認
+- **影響**: #15 で新規作成する `get_review_target_brand(uuid)` は PUBLIC からだけ権限を剥奪していた。本番ではデフォルト権限によって anon の EXECUTE が残り、#15 末尾の ASSERT が失敗して全体がロールバックされる（適用できない）。修正しないまま ASSERT を外した場合は、未ログインのユーザーが営業のブランド情報（application_brand_name を含む）を取得できる状態になる
+- **#15 で作成する他の関数の確認結果**（本番のデフォルト権限を前提に、#15 内の REVOKE / GRANT 適用後の ACL を確認）:
+  - `get_salesperson_by_qr_token(text)`: PUBLIC / anon / authenticated / service_role。Phase 1b の退避データにある現行 ACL と同一で、QR 口コミの既存動作どおり → 変更不要
+  - `submit_email_verified_review` 9引数版: postgres / service_role。現行の6引数版と同一 → 変更不要
+  - `submit_authenticated_review` 13引数版: postgres / authenticated。現行の10引数版と同一 → 変更不要
+  - #16 は CREATE OR REPLACE のため ACL を引き継ぎ、同じ REVOKE / GRANT を再実行するだけ → 影響なし・変更不要
+- **本番未適用の migration を直接修正した理由**:
+  1. #15 は本番に未適用（事前確認の時点で停止）のため、修正しても本番の適用履歴と食い違わない
+  2. ASSERT は #15 の末尾にある。#15 の後に適用する別ファイルでは、ASSERT の失敗を防げない。ASSERT を維持したまま適用するには、#15 の中で剥奪する必要がある
+  3. dev では #15 を適用済みで、get_review_target_brand の anon 実行権限は false。修正後のファイルを適用した場合と同じ状態のため、dev への再適用・再検証は不要
+  4. BUG-01 と同じ扱い（本番未適用の #15 を直接修正）
+- **修正内容**（`supabase/migrations/20261216000000_p1_12_review_brand_snapshot.sql`、2行追加のみ）:
+  ```diff
+   REVOKE ALL ON FUNCTION public.get_review_target_brand(uuid) FROM PUBLIC;
+  +-- 関数用デフォルト権限（postgres / public スキーマ）が anon に EXECUTE を付与する環境があるため、明示的に剥奪する
+  +REVOKE ALL ON FUNCTION public.get_review_target_brand(uuid) FROM anon;
+   GRANT EXECUTE ON FUNCTION public.get_review_target_brand(uuid) TO authenticated;
+  ```
+  - 変更しないもの: ASSERT・#16・DB 全体のデフォルト権限・その他の関数・アプリコード・既存の同意履歴
+  - アプリへの影響: get_review_target_brand を呼ぶのは、新コードのログイン後の口コミ投稿画面（authenticated）だけ。QR ページ（anon）と旧コード（dff3e2d）は呼ばない → 影響なし
+- **修正後の期待値**: get_review_target_brand は anon false / authenticated true / service_role true / PUBLIC 付与なし（service_role は RLS を迂回できるため権限の拡大にはあたらない。#14 のヘルパー関数と同じ扱い）
+- **未コミット**: Phase 7（main への統合）の前にコミットが必要（df3fa96 には修正前の #15 が含まれる）
+- **公開後の改善候補**: 今後の migration で関数を新規作成する場合は、PUBLIC に加えて anon からも明示的に剥奪する。本番のデフォルト権限そのものは変更しない（今回の方針）
 
 ## 11. PC-01〜PC-09 確認状況（2026-12-18 実測完了）
 
@@ -508,3 +645,52 @@ PC-03 名称不一致12社（本番名称 → migration #6 期待名称 → migr
 | 旭化成ホームズ株式会社（ヘーベルハウス） | R017 |
 | 積水ハウス株式会社 | R019 |
 | 積水化学工業株式会社（セキスイハイム） | R020 |
+
+## 12. 公開前セキュリティ追加対応（2026-12-21）
+
+本番 DB migration（全17ファイル）の完了後に、残っていた2件の懸念を本番の読み取り専用 SQL で確認した。
+
+### 12-1. buyer_style_averages → 公開の妨げにならない（公開後に改善）
+
+- 本番の実測: 通常のビュー（relkind=v・reloptions null）・参照元は contract_reviews だけ・is_updatable / is_insertable_into ともに NO・ルール0件・トリガー0件・承認済みで review_styles が NULL でない口コミを営業ごとに集計・0行
+- 判定: anon / authenticated の `arwdDxtm` のうち、書き込み系（INSERT / UPDATE / DELETE / TRUNCATE）はビューが更新不可のため実際には使えない。TRIGGER / REFERENCES / MAINTAIN は DDL が必要で、PostgREST からは実行できない。読み取りは参照元の RLS を迂回するが、0行で、contract_reviews への新規投稿経路もない
+- 対応: 現行コードでは使っていないため、権限の剥奪を公開後の改善事項として TODO.md に記録した
+
+### 12-2. Storage のプロフィール画像 → 公開前の修正が必須
+
+- 本番の実測: profile-images バケットは public=false・公開バケット0件・storage.objects の RLS 有効・オブジェクト0件・`storage_buyer_can_read_profile_image` に営業状態の判定なし（ACL は postgres / authenticated / service_role）
+- 本番のポリシー（6件）: `Public read profile images`（SELECT・public・条件は bucket_id = 'profile-images' のみ）、`Salesperson delete own image`、`Salesperson update own image`、`Salesperson upload own image`、`profile_images_buyer_unlocked_select`、`profile_images_own_all`
+- **問題**: `Public read profile images` が PERMISSIVE で存在するため、匿名ユーザーを含む全員が、バケット内のオブジェクトの一覧取得と署名付き URL の発行をできる。20261126000000 の購入者限定の制御が実質的に無効になっていた。本番のオブジェクトは0件のため、実際の漏えいはない。ただし、営業が画像をアップロードした時点で公開されてしまうため、一般公開前の修正が必須
+- **画像取得の経路**（旧コード dff3e2d・新コード df3fa96 で共通）: ブラウザでの `createSignedUrl` / `createSignedUrls`（有効期限300秒）だけ。`getPublicUrl` やオブジェクトの一覧取得は使っていない。safe view の profile_image_url は NULL 固定。購入者は RPC（P1-9 で状態判定済み）で画像パスを受け取る。営業本人は `{user_id}/avatar.jpg` へ upsert で保存する
+- **修正**: 追加 migration `supabase/migrations/20261221000000_restrict_profile_image_access.sql`（未コミット・dev 検証完了・本番未適用）
+  1. `DROP POLICY IF EXISTS "Public read profile images" ON storage.objects`
+  2. `storage_buyer_can_read_profile_image` に `sp.status = 'active' AND sp.affiliation_status = 'affiliated'` を追加（CREATE OR REPLACE。ACL・所有者は引き継ぐ）
+  3. 前提確認（バケットが存在して private であること・関数があること）と、自己検証（ポリシーが削除されていること・profile-images を読み取れるポリシーが予定の2件だけで、authenticated 限定であること・関数の判定条件・anon 実行不可）。失敗時は例外で全体を取り消す
+  - 変更しないもの: 営業本人向けのポリシー（`profile_images_own_all`・`Salesperson upload/update/delete own image`）・バケット設定・既存のオブジェクト・その他のポリシー
+  - is_visible = false の営業も、購入済み施主は閲覧できる（P1-9 と同じ仕様）
+  - 旧コード・新コードとも影響を受けない（署名付き URL は、購入済み施主・営業本人の権限で引き続き発行できる）。このため Phase 7 の前後どちらでも適用できる
+- **既存の署名付き URL**: 有効期限は全経路で300秒。本番のオブジェクトは0件で、これまでに発行された有効な署名付き URL はない → 現時点で対応は不要。営業の状態が変わった後も、発行済みの URL は最長5分間有効のまま残る（取り消しはできない）。この点は許容する
+- **dev 検証**: `docs/launch-prep/profile-image-access-verification.sql`
+  - [A] 構造確認（適用前・適用後）
+  - [B] 動的検証 S-01〜S-11（匿名ユーザー・未購入者・購入済み施主・is_visible=false・非 active・無所属・営業本人（active / 非 active）・他の営業の画像・バケット全体）。テストデータは最後の例外で全体を取り消す。合格条件は FAIL=0
+- **dev 検証結果（2026-12-21・4工程すべて PASS）**:
+  1. 適用前の構造確認: bucket_public=false・fn_status_check=false・fn_exec は anon false / authenticated true / service_role false・読み取りポリシーは予定の2件だけ・購入記録0件・画像オブジェクト1件。dev にはもともと `Public read profile images` がない
+  2. BEGIN〜COMMIT で適用し、正常終了（自己検証を通過）
+  3. 適用後の構造確認: fn_status_check=true。そのほかの権限・ポリシー・件数は適用前と一致
+  4. 動的検証: `PROFILE IMAGE TEST RESULTS [TOTAL=11 PASS=11 FAIL=0 SKIP=0]`（最後の P0001 は、結果の表示とテストデータの取り消しのための意図的な例外）
+  - 注: dev には対象のポリシーがないため、`DROP POLICY` が実際に効くのは本番だけ。本番では、適用後の確認でポリシーが消えたことを確かめる
+- **本番適用手順**（ユーザーの承認の後）:
+  1. 事前確認: 本番の状態は 2026-12-21 の読み取り専用確認で取得済みのため、再実行しない（ユーザー判断）。比較の基準として使う事前の値: bucket public=false・公開バケット0件・ポリシー6件（`Public read profile images` を含む）・関数に状態判定なし・関数 ACL は postgres / authenticated / service_role・画像オブジェクト0件・購入記録0件（P5-05）
+  2. `BEGIN;` ＋ migration 全文 ＋ `COMMIT;`
+  3. 適用後の確認: `docs/launch-prep/profile-image-access-verification.sql` の [A] を実行する（期待値は下記）
+  4. 本番では動的検証 [B] を実行しない（テストデータの書き込みを避けるため。dev の結果で代える）
+- **本番の適用後の期待値**:
+  - bucket_public=false
+  - policies は5件: `Salesperson delete own image` / `Salesperson update own image` / `Salesperson upload own image`（cmd・roles は適用前のまま・reads_profile_images=false）、`profile_images_buyer_unlocked_select`（SELECT・{authenticated}・reads=true）、`profile_images_own_all`（ALL・{authenticated}・reads=true）。`Public read profile images` はない
+  - fn_status_check=true
+  - fn_exec: anon=false / authenticated=true / service_role=true（本番の既存 ACL による。dev では false で、環境による差）
+  - fn_acl: `{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}`（適用前と同じ。並び順の違いは問題ない）
+  - profile_image_objects=0・unlocked_profiles=0
+- **停止条件**: migration の実行時にエラーが出る（前提確認・自己検証の例外、またはポリシー削除の権限エラー → ROLLBACK し、再実行しない）・適用後の確認が期待値と違う（ポリシー数が5件でない・Salesperson の3件のいずれかが消えたか変わった・ACL が変わった・件数が変わった・バケットが public）。いずれも報告し、復元・修正は承認を得てから行う
+- **有料開示の再開条件に追加**: TODO.md の「UNLOCK_PAUSED → false」の条件に、この migration の本番適用を追加した
+- **本番適用完了（2026-12-21・PASS）**: BEGIN〜COMMIT で正常終了。適用後の構造確認はすべて期待値どおりだった（§3 本番適用記録の #18 を参照）。これにより、本番 DB で匿名ユーザー・未購入者はプロフィール画像を一覧取得・取得できず、購入済み施主は active かつ affiliated の営業の画像だけを取得できる

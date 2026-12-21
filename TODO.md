@@ -16,17 +16,20 @@
 | ~~運営者情報ページ~~ | **完了** | 各法的ページのフッターに運営者情報記載済み（2026-12-18） |
 | ~~TOP説明文の整備~~ | **完了** | 「得意分野で探す」「経験者の評価で評判を確認」に修正（2026-12-21） |
 | ~~AIルート認証修正（A-1/A-2）~~ | **完了** | AI_CHAT_PAUSED=true 追加済み（2026-12-15） |
-| P1-9 commit・本番反映 | dev検証済 | セキュリティ修正・必須 |
+| ~~P1-9 commit・本番反映~~ | **本番 DB 適用完了（2026-12-21）** | migration #14 PASS（Phase 5）。コードの反映は Phase 7（別途承認） |
 | ~~P1-10 STEP5-4 テストデータクリーンアップ~~ | **完了** | E2Eテスト口コミ・同意記録 残存0件（2026-12-17） |
 | ~~P1-10-3-3 STEP6 最終報告~~ | **完了** | security-model.md・salesperson-verification-and-publishing.md 更新済み（2026-12-17） |
-| P1-10-5 本番反映（DDL→データ→RPC/トリガー→CHECK） | 未完 | migration #6b 追加（本番名称差異12社の補完）・PC-07の追加確認要。P1-12の前提 |
-| P1-10-6 本番検証 | 未完 | — |
-| P1-12 commit・本番反映 | dev検証済・BUG-01修正済 | migration #15 定数修正・fix migration #16 追加（2026-12-18）。コミット待ち。P1-10後 |
+| ~~`buyer_style_averages` ビューの公開前確認~~ | **確認完了・公開の妨げにならない（2026-12-21）** | 本番の実測: 通常のビュー（relkind=v・reloptions null）・参照元は contract_reviews だけ・is_updatable / is_insertable_into ともに NO・ルール0件・トリガー0件・承認済みで review_styles が NULL でない口コミを営業ごとに集計・0行。書き込み系の権限は実際には使えず、PostgREST からは DDL も実行できない。現行コードは参照していない（e56aff5 で削除済み）。→ 権限の整理は公開後の改善事項（下の「公開後改善」を参照） |
+| ~~Storage のプロフィール画像アクセス制御の是正（公開前必須）~~ | **完了・本番 DB 適用済み（2026-12-21）** | 本番に残っていた PERMISSIVE の SELECT ポリシー `Public read profile images`（TO public）により、購入者限定の制御が実質的に無効になっていた（本番のオブジェクトは0件で漏えいなし）。追加 migration `20261221000000_restrict_profile_image_access.sql` で、このポリシーを削除し、`storage_buyer_can_read_profile_image` に active かつ affiliated の判定を追加した。dev 検証は4工程 PASS（動的検証 11/11）、本番適用後の構造確認も PASS（ポリシー5件・読み取り許可は予定の2件・関数 ACL を維持・バケットは private・件数は変化なし）。旧コード・新コードとも署名付き URL（300秒）だけを使うため影響なし。手順・結果は production-deployment-plan.md §12-2。migration と検証 SQL は未コミット |
+| ~~P1-10-5 本番反映（DDL→データ→RPC/トリガー→CHECK）~~ | **本番 DB 適用完了（2026-12-21）** | migration #1〜#13・#6b PASS（Phase 2〜4）。コードの反映は Phase 7（別途承認） |
+| P1-10-6 本番検証 | DB 部分完了（2026-12-21） | migration ごとの適用後確認は全件 PASS。画面・API の確認は Phase 8 の本番スモークテストで行う |
+| ~~P1-12 commit・本番反映~~ | **本番 DB 適用完了（2026-12-21）** | migration #15（BUG-02 修正を含む）・#16 PASS（Phase 6）。修正した #15 は未コミット。コードの反映は Phase 7（別途承認） |
 | ~~dev統合検証（cross-cutting権限・制約確認）~~ | **完了** | V-01〜V-14 PASS（2026-12-15）+ S-01〜S-18 PASS（2026-12-17） |
 | ~~dev最終E2E検証~~ | **完了** | E-01〜E-21・E-残1〜5 全PASS（2026-12-17）。停止フラグ4項目 HTTP 503実動作確認・通信秘匿確認済み。UNLOCK_PAUSED Edge Function実動作は本番反映準備へ移管 |
 | 施主登録時の利用規約・同意確認機能 | **dev検証完了** | フロント同意チェック（施主・営業）・user_metadata記録・営業API検証追加（2026-12-17）。dev検証PASS：規約リンク・未同意制限・新規登録・OTP再送・メアド変更時リセット・既存ログイン非表示・DB保存3/3・API未同意拒否HTTP 400。制約: user_metadataはユーザー変更可・施主はAPI迂回可能・認証/課金判定には不使用。公開後: 同意記録の改ざん防止・施主登録のサーバー側同意制御 |
-| ~~[BUG-01] 施主口コミ版数不一致~~ | **修正完了・dev検証PASS（2026-12-20）** | migration #15 直接修正 + fix migration #16 (20261218) 追加。dev検証結果: phase=after_start / source=authenticated_user / status=visible / terms_version=terms_1.0 / privacy_1.0 / review_consent_2026-06-11 / user_id_matches=true / has_ip=true / has_ua=true。RPC側不正バージョン拒否: authenticated模擬DOブロック → invalid_consent_version PASS（他エラー混入なし）。API側: route.ts定数（TERMS_VERSION=terms_1.0）コード確認済み・RPC実測と区別記録。クリーンアップ: 検証用口コミ2件・同意記録0件（ID完全一致削除確認）。次工程: コミット→本番migration #15/#16→本番スモークテスト |
-| 本番反映前のユーザー確認 | **コミット完了・push/本番反映待ち（2026-12-21）** | PC-01〜09 実測完了・ADD-01〜08 実測完了・BUG-01 dev検証PASS（2026-12-20）・最終ビルド PASS（2026-12-21 32ページ）・コミット完了。残: push → 本番migration (#1〜#16) → Vercel デプロイ → 本番スモークテスト。手順は [production-deployment-plan.md](./docs/launch-prep/production-deployment-plan.md) |
+| ~~[BUG-01] 施主口コミ版数不一致~~ | **修正完了・dev検証PASS（2026-12-20）** | migration #15 直接修正 + fix migration #16 (20261218) 追加。dev検証結果: phase=after_start / source=authenticated_user / status=visible / terms_version=terms_1.0 / privacy_1.0 / review_consent_2026-06-11 / user_id_matches=true / has_ip=true / has_ua=true。RPC側不正バージョン拒否: authenticated模擬DOブロック → invalid_consent_version PASS（他エラー混入なし）。API側: route.ts定数（TERMS_VERSION=terms_1.0）コード確認済み・RPC実測と区別記録。クリーンアップ: 検証用口コミ2件・同意記録0件（ID完全一致削除確認）。**本番 DB の修正完了（2026-12-21 #15・#16 PASS）**。ただし、稼働中の旧コード（dff3e2d）は旧定数を送るため、**Phase 7 のデプロイ完了までは、ログイン済み施主の口コミ投稿が失敗する一時的な不整合が残る**（本番に投稿資格を持つ施主はおらず実害なし）。次工程: Phase 7 → 本番スモークテスト |
+| ~~[BUG-02] 本番の関数用デフォルト権限により #15 の自己検証が失敗~~ | **修正完了・本番 DB 適用完了（2026-12-21）** | 本番の関数用デフォルト権限（postgres / public スキーマ）が anon に EXECUTE を付与するため、#15 の get_review_target_brand に anon が残り ASSERT が失敗する問題。本番未適用の #15 に `REVOKE ALL … FROM anon` を1文追加して適用し、anon false を確認（P6-03 PASS）。修正ファイルは未コミット（Phase 7 の前にコミットが必要）。詳細は production-deployment-plan.md §10 |
+| 本番反映前のユーザー確認 | **本番 DB migration 合計18本 適用・検証完了（2026-12-21）** | 当初予定の17本（#1〜#16・#6b）と追加の1本（#18 プロフィール画像の閲覧制御）がすべて PASS。**現時点で把握している、一般公開前に必須の DB 修正はすべて完了**。残り: 修正分のコミット → Phase 7（main への統合・Vercel デプロイ、別途承認）→ 本番スモークテスト。停止フラグ4件は true のまま維持する。手順は [production-deployment-plan.md](./docs/launch-prep/production-deployment-plan.md) |
 | 本番統合E2E（Stripe・QR口コミ・登録フロー） | 未完 | — |
 
 ### 依存関係セキュリティ修正（2026-12-17 完了）
@@ -78,6 +81,8 @@ P1-1・P1-2・P1-3・P1-4・P1-6・P1-7・P1-8・P1-11・P1-13・P1-14・P2-ADMI
 **公開後改善（追加 2026-12-21）**:
 - 管理者メールアドレス直書き（ADMIN_EMAILS）を環境変数化（Header.tsx・admin/page.tsx・AI API 2ルート）。現状はサーバー側認可（AI ルート）と RLS（admin DB 操作）が実際の認可境界のため機能上の問題はない
 - admin/page.tsx の管理者 RLS ポリシーが auth.uid() ベースであることを dev SQL で確認し docs/security-model.md に記録する
+- `buyer_style_averages` ビューの不要な権限を剥奪する（`REVOKE ALL ON TABLE public.buyer_style_averages FROM anon, authenticated;`）。現行コードでは使っていないが、作成者の権限で動くため参照元（contract_reviews）の RLS を迂回して読める権限が残っている。本番は0行で、contract_reviews への新規投稿経路もないため公開の妨げにはならない（2026-12-21 本番確認）。ビューそのものの削除も検討する
+- 今後の migration で関数・ビューを新規作成するときは、PUBLIC に加えて anon からも明示的に権限を剥奪する（本番の既定の権限付与が anon / authenticated に付くため。BUG-02 参照）
 
 **公開後改善（追加 2026-12-17）**:
 - ヘッダーの「相談・口コミ管理」を「マイページ」に変更（施主・営業共通のナビ文言整理）
@@ -85,7 +90,7 @@ P1-1・P1-2・P1-3・P1-4・P1-6・P1-7・P1-8・P1-11・P1-13・P1-14・P2-ADMI
 
 ### 停止フラグ解除条件（各フラグ独立判断）
 
-- **UNLOCK_PAUSED → false**: P1-9本番反映後（有料開示セキュリティ修正の適用が前提）
+- **UNLOCK_PAUSED → false**: P1-9本番反映後（有料開示セキュリティ修正の適用が前提）。加えて、プロフィール画像の閲覧制御の是正（migration `20261221000000`）が本番に適用済みであること（2026-12-21 適用済み）
 - **OFFERS_PAUSED → false**: Stripe有料開示フロー本番E2E確認後
 - **AI_INTRO_PAUSED → false**: 本番データ確認後（データ不足時は graceful degradation 済み）。有料化の前提ではない
 - **AI_CHAT_PAUSED → false**: 相談機能を公開する判断後。有料化の前提ではない（search/page.tsx に定数追加済み・停止中は AI ボタンと?ai=1自動オープンを非表示、2026-12-21）
