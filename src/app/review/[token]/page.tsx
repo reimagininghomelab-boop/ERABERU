@@ -1,7 +1,20 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
+import {
+  clearPendingReviewAuth,
+  getEmailAuthTime,
+  loadPendingReviewAuth,
+  normalizeEmail,
+  savePendingReviewAuth,
+} from '@/lib/reviewEmailAuth'
+
+// 端末の時計のずれを許容する幅（Magic Link の認証時刻と、送信時刻の比較に使う）
+const AUTH_CLOCK_SKEW_MS = 5 * 60 * 1000
+
+const EMAIL_LINK_FAILED_MESSAGE =
+  'メール認証を確認できませんでした。認証メールを送信したブラウザで、最新の認証メールのリンクを開いてください。うまくいかない場合は、もう一度認証メールを送信してください。'
 
 type Step = 'salesperson-confirm' | 'email' | 'email-sent' | 'verifying' | 'form' | 'confirm'
 
@@ -32,6 +45,8 @@ export default function AnonymousReviewPage() {
   const [step, setStep] = useState<Step>('salesperson-confirm')
   const [email, setEmail] = useState('')
   const [accessToken, setAccessToken] = useState<string | null>(null)
+  // 今回のメール認証で確認できたメールアドレス（投稿の名義。フォームに表示し、API で照合する）
+  const [verifiedEmail, setVerifiedEmail] = useState('')
   const [sendingOtp, setSendingOtp] = useState(false)
   // OTP入力（email-sent状態）
   const [otpCode, setOtpCode] = useState('')
@@ -54,7 +69,17 @@ export default function AnonymousReviewPage() {
   const [otherBrandInput, setOtherBrandInput] = useState('')
   const [selectedOtherBrandId, setSelectedOtherBrandId] = useState<string>('')
 
+  // 初期化（Magic Link の確認・担当者の読み込み）を、QR トークンごとに1回だけ実行する（BUG-03）。
+  // 開発モードの StrictMode は effect を2回実行する。Magic Link の確認が並行して2回動くと、
+  // 1回目が送信記録を消した後に2回目が読み出して失敗し、正常な認証をエラー画面で上書きしていた。
+  // 本番でも、画面の非表示→再表示で effect が再実行されることがあるため、ref で重複を防ぐ。
+  const initializedTokenRef = useRef<string | null>(null)
+
   useEffect(() => {
+    const currentToken = token as string
+    if (initializedTokenRef.current === currentToken) return
+    initializedTokenRef.current = currentToken
+
     const searchParams = new URLSearchParams(window.location.search)
     if (searchParams.get('v') === '1') {
       processEmailVerification()
@@ -85,26 +110,53 @@ export default function AnonymousReviewPage() {
 
   const processEmailVerification = async () => {
     setStep('verifying')
+
+    // 認証リンクの失敗（使用済み・期限切れなど）は、URL の error パラメータで返ってくる
+    const query = new URLSearchParams(window.location.search)
+    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const linkFailed = Boolean(
+      query.get('error') || query.get('error_code') || fragment.get('error') || fragment.get('error_code')
+    )
+
     const supabase = createClient()
-
-    // Supabase がURLフラグメントを処理するまで少し待つ
-    await new Promise(resolve => setTimeout(resolve, 800))
-
+    // getSession() は、URL の code の交換（クライアントの初期化）が終わるまで待つ
     const { data: { session } } = await supabase.auth.getSession()
 
     // URLをクリーンアップ
     window.history.replaceState({}, '', `/review/${token}`)
 
-    if (!session?.access_token || !session?.user?.email) {
+    // BUG-03: ブラウザに残っている既存のセッションを投稿者として使わない。
+    // code の交換に失敗しても既存のセッションは残るため、次の3点をすべて満たすときだけ進む。
+    //   1. このブラウザで、この QR の認証メールを送信した記録がある
+    //   2. セッションのメールアドレスが、送信したメールアドレスと一致する
+    //   3. セッションが、送信の後にメール認証（Magic Link・OTP）で作られている
+    // 満たさない場合も既存のセッションはログアウトさせない（その人のログインのため）。
+    const pending = loadPendingReviewAuth()
+    const sessionEmail = normalizeEmail(session?.user?.email)
+    const emailAuthTime = session?.access_token ? getEmailAuthTime(session.access_token) : null
+    const verified =
+      !linkFailed &&
+      pending !== null &&
+      pending.token === token &&
+      !!session?.access_token &&
+      sessionEmail !== '' &&
+      sessionEmail === pending.email &&
+      emailAuthTime !== null &&
+      emailAuthTime * 1000 >= pending.sentAt - AUTH_CLOCK_SKEW_MS
+
+    if (!verified || !session) {
       await load()
-      setError('メール認証に失敗しました。もう一度お試しください。')
+      setError(EMAIL_LINK_FAILED_MESSAGE)
       setStep('email')
       return
     }
+    clearPendingReviewAuth()
 
     // access_token を保持しておき、フォーム送信時にサーバーで検証させる
     // signOut はここではなく投稿成功後に行う（先にsignOutするとtokenが無効になるため）
     const token_jwt = session.access_token
+    setEmail(sessionEmail)
+    setVerifiedEmail(sessionEmail)
 
     const { data } = await supabase.rpc('get_salesperson_by_qr_token', { p_token: token as string })
     const salespersonData = Array.isArray(data) ? data[0] : null
@@ -139,8 +191,16 @@ export default function AnonymousReviewPage() {
 
     try {
       const supabase = createClient()
+      const normalizedEmail = normalizeEmail(email)
+
+      // BUG-03: 送信の前に、このブラウザに残っているセッションを破棄する（他の端末のログインには影響しない）
+      await supabase.auth.signOut({ scope: 'local' })
+      setAccessToken(null)
+      setVerifiedEmail('')
+
+      const sentAt = Date.now()
       const { error: otpError } = await supabase.auth.signInWithOtp({
-        email: email.trim().toLowerCase(),
+        email: normalizedEmail,
         options: {
           emailRedirectTo: `${window.location.origin}/review/${token}?v=1`,
           shouldCreateUser: true,
@@ -148,6 +208,8 @@ export default function AnonymousReviewPage() {
       })
 
       if (otpError) throw otpError
+      // Magic Link で戻ったときに、送信したメールアドレスと照合するための記録
+      savePendingReviewAuth({ email: normalizedEmail, token: token as string, sentAt })
       setOtpCode('')
       setResendCountdown(60)
       setStep('email-sent')
@@ -163,8 +225,9 @@ export default function AnonymousReviewPage() {
     setVerifyingOtp(true)
     setError('')
     const supabase = createClient()
+    const normalizedEmail = normalizeEmail(email)
     const { data, error } = await supabase.auth.verifyOtp({
-      email: email.trim().toLowerCase(),
+      email: normalizedEmail,
       token: otpCode,
       type: 'email',
     })
@@ -174,11 +237,14 @@ export default function AnonymousReviewPage() {
       return
     }
     const session = data?.session
-    if (!session?.access_token) {
+    // verifyOtp が返すセッションは入力したメールのものだが、念のため照合する（BUG-03）
+    if (!session?.access_token || normalizeEmail(session.user?.email) !== normalizedEmail) {
       setError('認証に失敗しました。もう一度お試しください。')
       setVerifyingOtp(false)
       return
     }
+    clearPendingReviewAuth()
+    setVerifiedEmail(normalizedEmail)
     // 担当者データを取得してフォームへ遷移
     const { data: qrData } = await supabase.rpc('get_salesperson_by_qr_token', { p_token: token as string })
     const salespersonData = Array.isArray(qrData) ? qrData[0] : null
@@ -214,7 +280,7 @@ export default function AnonymousReviewPage() {
   }
 
   const handleSubmit = async () => {
-    if (!accessToken) return
+    if (!accessToken || !verifiedEmail) return
     const bc = resolveBrandChoice()
     if (!bc) return
     setSubmitting(true)
@@ -229,20 +295,29 @@ export default function AnonymousReviewPage() {
       const res = await fetch('/api/review/submit-email-verified', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, rating, content, phase, access_token: accessToken, consentAccepted, ...brandPayload }),
+        // expected_email は照合用。投稿者は API がアクセストークンを検証して決める（BUG-03）
+        body: JSON.stringify({ token, rating, content, phase, access_token: accessToken, expected_email: verifiedEmail, consentAccepted, ...brandPayload }),
       })
       const json = await res.json()
       if (!res.ok) {
         if (json.duplicate) {
           setAlreadySubmitted(true)
+        } else if (res.status === 401 || json.authMismatch) {
+          // 認証を確認できない・認証したメールと一致しない → メール認証からやり直す
+          setAccessToken(null)
+          setVerifiedEmail('')
+          setError(json.error ?? 'メール認証が確認できませんでした。もう一度最初からお試しください。')
+          setStep('email')
         } else {
           setError(json.error ?? '投稿に失敗しました')
           setStep('form')
         }
       } else {
-        // 投稿成功後にサインアウト（先にするとaccess_tokenが無効になるため）
+        // 投稿成功後にサインアウト（先にするとaccess_tokenが無効になるため）。
+        // このブラウザのセッションだけを破棄し、投稿者の他の端末のログインには影響させない（F-4）
         const supabase = createClient()
-        await supabase.auth.signOut()
+        await supabase.auth.signOut({ scope: 'local' })
+        clearPendingReviewAuth()
         setDone(true)
       }
     } catch {
@@ -522,10 +597,17 @@ export default function AnonymousReviewPage() {
         {step === 'form' && (
           <div className="bg-white rounded-2xl shadow-sm border border-stone-200 p-6 space-y-5">
 
-            <div className="bg-green-50 border border-green-100 rounded-xl px-4 py-2">
+            <div className="bg-green-50 border border-green-100 rounded-xl px-4 py-2 space-y-1">
               <p className="text-xs text-green-700">
                 この口コミは、メール認証済みの投稿として扱われます。
               </p>
+              {verifiedEmail && (
+                <p className="text-xs text-green-700">
+                  認証済みのメールアドレス: <span className="font-medium break-all">{verifiedEmail}</span>
+                  <br />
+                  このアドレスで認証したアカウントの投稿として記録されます。心当たりがない場合は投稿せず、メール認証からやり直してください。
+                </p>
+              )}
             </div>
 
             <div>
