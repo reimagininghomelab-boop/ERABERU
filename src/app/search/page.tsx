@@ -1,6 +1,8 @@
 'use client'
 // 【停止中】AIマッチング機能は停止中。API側（/api/ai/chat, /api/ai/match-agents）でも停止済み
 const AI_CHAT_PAUSED = true
+// 【一時停止】施主向け一般公開まで営業検索画面を準備中表示にする。再開時は false に戻す
+const SEARCH_PAUSED = true
 import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -1138,6 +1140,22 @@ function SearchContent() {
 }
 
 export default function SearchPage() {
+  if (SEARCH_PAUSED) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#faf7f4]">
+        <Header />
+        <main className="flex-1 flex items-center justify-center px-6 py-20">
+          <div className="max-w-md text-center">
+            <h1 className="text-xl md:text-2xl font-black text-gray-700 mb-4">営業担当者検索は準備中です</h1>
+            <p className="text-sm text-gray-600 leading-relaxed">
+              現在、営業担当者の登録および口コミの収集を進めています。<br />
+              営業担当者検索サービスの公開まで、今しばらくお待ちください。
+            </p>
+          </div>
+        </main>
+      </div>
+    )
+  }
   return (
     <Suspense fallback={<div className="min-h-screen bg-stone-50" />}>
       <SearchContent />
