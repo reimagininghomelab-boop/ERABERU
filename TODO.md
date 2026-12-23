@@ -29,8 +29,9 @@
 | 施主登録時の利用規約・同意確認機能 | **dev検証完了** | フロント同意チェック（施主・営業）・user_metadata記録・営業API検証追加（2026-12-17）。dev検証PASS：規約リンク・未同意制限・新規登録・OTP再送・メアド変更時リセット・既存ログイン非表示・DB保存3/3・API未同意拒否HTTP 400。制約: user_metadataはユーザー変更可・施主はAPI迂回可能・認証/課金判定には不使用。公開後: 同意記録の改ざん防止・施主登録のサーバー側同意制御 |
 | ~~[BUG-01] 施主口コミ版数不一致~~ | **修正完了・dev検証PASS（2026-12-20）** | migration #15 直接修正 + fix migration #16 (20261218) 追加。dev検証結果: phase=after_start / source=authenticated_user / status=visible / terms_version=terms_1.0 / privacy_1.0 / review_consent_2026-06-11 / user_id_matches=true / has_ip=true / has_ua=true。RPC側不正バージョン拒否: authenticated模擬DOブロック → invalid_consent_version PASS（他エラー混入なし）。API側: route.ts定数（TERMS_VERSION=terms_1.0）コード確認済み・RPC実測と区別記録。クリーンアップ: 検証用口コミ2件・同意記録0件（ID完全一致削除確認）。**本番 DB の修正完了（2026-12-21 #15・#16 PASS）**。ただし、稼働中の旧コード（dff3e2d）は旧定数を送るため、**Phase 7 のデプロイ完了までは、ログイン済み施主の口コミ投稿が失敗する一時的な不整合が残る**（本番に投稿資格を持つ施主はおらず実害なし）。次工程: Phase 7 → 本番スモークテスト |
 | ~~[BUG-02] 本番の関数用デフォルト権限により #15 の自己検証が失敗~~ | **修正完了・本番 DB 適用完了（2026-12-21）** | 本番の関数用デフォルト権限（postgres / public スキーマ）が anon に EXECUTE を付与するため、#15 の get_review_target_brand に anon が残り ASSERT が失敗する問題。本番未適用の #15 に `REVOKE ALL … FROM anon` を1文追加して適用し、anon false を確認（P6-03 PASS）。修正ファイルは未コミット（Phase 7 の前にコミットが必要）。詳細は production-deployment-plan.md §10 |
-| **[BUG-03] QR 口コミの投稿者の誤紐づけ（一般公開前必須）** | **dev 検証完了・本番反映待ち（2026-12-22）** | Phase 8 の A-14 で発見。A-8b（登録済み施主 buyer01 のアドレス・Magic Link 方式）の口コミの投稿者が、対象営業本人の sales01 になっていた。原因: QR 画面の Magic Link 経路が、ブラウザに残っている既存のセッションを、認証したメールとの照合なしに投稿者として採用していた（auth-js は code を交換できないとき既存のセッションを残す）。加えて、QR 経路に自己口コミの防止がなかった。修正（DB の変更なし・コード3ファイル）: 画面では、送信記録・メールの一致・送信後のメール認証（amr）を確認し、送信前と投稿後のログアウトはそのブラウザだけにし、認証済みのメールアドレスを表示する。初期化は QR トークンごとに1回だけ実行する。API では、検証済みトークンの amr（24時間以内のメール認証）を確認し、expected_email との照合（409）と、自己口コミの拒否（403。対象営業のユーザー ID・ログイン用メール・会社メール）を行う。dev 検証 V-1〜V-8 と、本番の IP 紐づけが無効化されていることの確認は、すべて PASS（2026-12-22）。**残り: push（ユーザー）→ デプロイ → 本番での再テスト P-1〜P-4。それまで完了扱いにしない**。本番のテストデータ（旧 A-8b の口コミ 938890e9-…）は再テストの後に後片付けする（別途承認）。詳細は [phase8-smoke-test.md](./docs/launch-prep/phase8-smoke-test.md) の BUG-03 の節 |
-| 本番反映前のユーザー確認 | **本番 DB migration 合計18本 適用・検証完了（2026-12-21）** | 当初予定の17本（#1〜#16・#6b）と追加の1本（#18 プロフィール画像の閲覧制御）がすべて PASS。**現時点で把握している、一般公開前に必須の DB 修正はすべて完了**。残り: 修正分のコミット → Phase 7（main への統合・Vercel デプロイ、別途承認）→ 本番スモークテスト。停止フラグ4件は true のまま維持する。手順は [production-deployment-plan.md](./docs/launch-prep/production-deployment-plan.md) |
+| ~~[BUG-03] QR 口コミの投稿者の誤紐づけ（一般公開前必須）~~ | **完了（2026-12-22・本番を含む）** | Phase 8 の A-14 で発見。原因は、QR 画面の Magic Link 経路が、既存のセッションを認証したメールと照合せずに採用していたことと、QR 経路に自己口コミの防止がなかったこと。f58ebc9 で修正し（DB の変更なし）、dev 検証 V-1〜V-8・本番の IP 紐づけの確認・本番での再テスト P-1〜P-4 がすべて PASS（P-1 の口コミ 1956feba-… が buyer01 に紐づき、同意記録とメールハッシュも整合）。旧 A-8b の口コミなど本番のテストデータは、後片付けの手順で削除する（準備済み・別途承認）。詳細は [phase8-smoke-test.md](./docs/launch-prep/phase8-smoke-test.md) の BUG-03 の節 |
+| 本番反映前のユーザー確認 | **本番 DB migration 18本完了・Phase 7 デプロイ完了（2026-12-21）** | Phase 7: commit 19b27d7 を main に fast-forward で統合し push、Vercel Production Ready（Commit 19b27d7）。BUG-01 の一時的な不整合は解消。次は Phase 8 の本番スモークテスト。当初予定の17本（#1〜#16・#6b）と追加の1本（#18 プロフィール画像の閲覧制御）がすべて PASS。**現時点で把握している、一般公開前に必須の DB 修正はすべて完了**。残り: 修正分のコミット → Phase 7（main への統合・Vercel デプロイ、別途承認）→ 本番スモークテスト。停止フラグ4件は true のまま維持する。手順は [production-deployment-plan.md](./docs/launch-prep/production-deployment-plan.md) |
+| ~~Phase 8 本番スモークテスト（技術的な必須検証）~~ | **完了（2026-12-23）** | A-2〜A-14 PASS・BUG-03 完了（本番を含む）。本番のテストデータは削除済み（C-1 → D-1〜D-3 → C-2 すべて PASS。保護対象5件を保持。C-2: auth_users=5・salesperson_profiles=1・anonymous_reviews=0・review_consents=1・image_objects=0）。法的ページの日付は 2026-12-23 に決定（制定日＝正式な適用開始日＝2026-12-24、別の行・再同意機能・コード修正はなし、公開前の同意記録は保持）。**営業向けの一般公開が可能な状態（2026-12-23 判定）。実際の公開日は別途記録する**。詳細は [phase8-smoke-test.md](./docs/launch-prep/phase8-smoke-test.md) |
 | 本番統合E2E（Stripe・QR口コミ・登録フロー） | 未完 | — |
 
 ### 依存関係セキュリティ修正（2026-12-17 完了）
@@ -53,6 +54,8 @@
 - ~~Vercel Environment Variables → Preview のスコープ確認~~ → **NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY / OPENAI_API_KEY を Production 限定に変更・Preview Branch Tracking OFF（2026-12-18）**。その他の変数のスコープは未確認
 
 ### B：有料化に必須（A完了後）
+
+**事業方針（2026-12-23）**: 2026-12-24 は営業向けの一般公開（営業登録・口コミ収集を優先）。有料開示とエンドユーザー向けの有料サービスは 2027年の年明けの開始を目指す。停止フラグ4件は true のまま。有料化の前に phase8-smoke-test.md の B-1〜B-5（Edge Function の再デプロイ、Stripe の E2E、購入済み施主の画像アクセス、開示後の表示、相談とログイン済み口コミの E2E）を行う。
 
 | 項目 | 状態 | 備考 |
 |---|---|---|
@@ -83,12 +86,19 @@ P1-1・P1-2・P1-3・P1-4・P1-6・P1-7・P1-8・P1-11・P1-13・P1-14・P2-ADMI
 - 管理者メールアドレス直書き（ADMIN_EMAILS）を環境変数化（Header.tsx・admin/page.tsx・AI API 2ルート）。現状はサーバー側認可（AI ルート）と RLS（admin DB 操作）が実際の認可境界のため機能上の問題はない
 - admin/page.tsx の管理者 RLS ポリシーが auth.uid() ベースであることを dev SQL で確認し docs/security-model.md に記録する
 - `buyer_style_averages` ビューの不要な権限を剥奪する（`REVOKE ALL ON TABLE public.buyer_style_averages FROM anon, authenticated;`）。現行コードでは使っていないが、作成者の権限で動くため参照元（contract_reviews）の RLS を迂回して読める権限が残っている。本番は0行で、contract_reviews への新規投稿経路もないため公開の妨げにはならない（2026-12-21 本番確認）。ビューそのものの削除も検討する
+- **別案件（2026-12-22 Phase 8 で発見・仕様不具合とは断定しない・要調査）**:
+  - 営業登録まわりの案内文が、手動承認を前提としているかどうか（承認待ちの説明・自動承認との関係）
+  - 未登録の会社を選んだとき、および会社メールのドメインが一致しないときの案内
+  - 口コミ投稿完了画面の「公開」に関する文言。口コミ自体の公開ステータス（status=visible）と、営業本人・一般の施主に実際に表示される条件（営業が公開中かどうかなど）を区別して整理する
+  - 登録済みの施主にも「無料会員登録」ボタンが表示される
 - **口コミの真正性（BUG-03 の対象外・公開後に検討。2026-12-22）**: BUG-03 では、対象営業本人のアカウント・ログイン用メール・現在の会社メールからの投稿だけを拒否する。次の5件は公開後に検討する
   - 別のメールアドレスを使った自己口コミの検知（過去の会社メールを含む）
   - 知人や友人に口コミの投稿を依頼する行為の検知
   - 営業同士の相互評価の検知
   - AI による不正な口コミの検知と、施主としての真正性の分析
   - 新たな本人確認の制度の導入
+- **公開後の最初の該当投稿で確認**: ログイン済み施主の口コミ投稿（BUG-01）の本番 E2E。公開前の本番 E2E は省略（2026-12-21 ユーザー了承）。投稿の成功・review_consents の terms_1.0 / privacy_1.0 / review_consent_2026-06-11・source=authenticated_user を確認する（docs/launch-prep/phase8-smoke-test.md）
+- **実営業の参加時に確認**: 会社ドメインが一致するメールでの企業認証（is_verified=true・pending から active への自動遷移）。Phase 8 ではドメイン不一致の送信・受信・リンク認証だけを確認する
 - 今後の migration で関数・ビューを新規作成するときは、PUBLIC に加えて anon からも明示的に権限を剥奪する（本番の既定の権限付与が anon / authenticated に付くため。BUG-02 参照）
 
 **公開後改善（追加 2026-12-17）**:

@@ -15,8 +15,9 @@
 - [x] 本番反映直前バックアップ取得確認（2026-12-21 04:16:00 JST PHYSICAL バックアップ完了確認済み・PITR 無効）
 - [x] 本番直前確認 SQL（§3 Phase 1）実行・全項目 PASS（2026-12-21 PC-01〜09 PASS・backup_delta 0件・Phase 1b 退避完了）
 - [x] 本番 DB migration 全17ファイル（Phase 2〜6）適用・検証完了（2026-12-21・§3 本番適用記録）
-- [ ] Phase 7 コードデプロイ（別途承認）
-- [ ] BUG-03 修正の本番反映（2026-12-22 dev 検証完了。push → デプロイ → 本番での再テスト P-1〜P-4。§10 BUG-03）
+- [x] Phase 7 コードデプロイ（2026-12-21 完了: commit 19b27d7 を migration/pc-backup・main に push（main は fast-forward）、Vercel Production・Branch main・Commit 19b27d7・Ready（24秒）、ie-hitooshi.jp の表示を確認）
+- [x] Phase 8 本番スモークテスト（2026-12-23 技術的な必須検証が完了: A-2〜A-14 PASS・BUG-03 完了・本番テストデータの削除完了。法的ページの日付は 2026-12-23 に決定。営業向けの一般公開が可能な状態。実際の公開日は別途記録する）
+- [x] BUG-03 修正の本番反映（2026-12-22 完了: f58ebc9・Vercel Ready・本番での再テスト P-1〜P-4 PASS。§10 BUG-03）
 - [x] **公開前必須**: プロフィール画像の閲覧制御の是正（migration `20261221000000`）の本番適用（§12-2）。dev 検証 4工程 PASS・本番適用・確認 PASS（2026-12-21）
 - [x] 本番 DB migration 合計18本（当初17本＋追加1本）適用・検証完了。現時点で把握している一般公開前必須の DB 修正はすべて完了（2026-12-21）
 - [x] 最終ビルド（§3 Phase 0）（2026-12-18 PASS・32ページ）。2026-12-21 に最新状態で再実施し PASS（Next.js 16.5.2・TypeScript PASS・32ページ・エラーなし。df3fa96 以降の差分は docs・migration・TODO だけで、アプリコードは df3fa96 と同一）
@@ -409,6 +410,8 @@ SELECT
 
 ### Phase 7: コードデプロイ（Vercel）
 
+**実施結果（2026-12-21 完了）**: commit 19b27d7（5ファイル。AGENTS.md は対象外）を作成した。ローカルの main を origin/main（dff3e2d）から作り、`git merge --ff-only` で統合（マージコミットなし）。ユーザーが migration/pc-backup と main を push し、どちらも成功。Vercel は Environment Production・Branch main・Commit 19b27d7・Ready（24秒）。ie-hitooshi.jp の表示も確認した。Edge Function のデプロイ・Stripe の設定変更はしていない。停止フラグ4件は true のまま。これで BUG-01 の一時的な不整合（旧コードが旧規約定数を送る問題）も解消した
+
 **前提**: migration/pc-backup push 済み（df3fa96）。origin/main は dff3e2d で df3fa96 の祖先。
 
 **追加の前提（2026-12-21）**: BUG-02 で修正した #15、追加 migration #18、その検証 SQL、本番反映の記録（本ファイル・TODO.md）が未コミット。main へ統合する前に、ユーザーの承認を得てコミットし、migration/pc-backup に push しておく（リポジトリの migration を本番に適用した内容と一致させるため）。2026-12-21 の確認時点: origin/main = dff3e2d、origin/migration/pc-backup = HEAD = df3fa96、origin/main は HEAD の祖先で fast-forward できる。
@@ -428,6 +431,8 @@ SELECT
 **Edge Function について**: Supabase GitHub Integration は未接続のため、main push で Edge Function の自動デプロイは発生しない。create-checkout-session は現行の UNLOCK_PAUSED=true 版が維持される。
 
 ### Phase 8: 本番スモークテスト
+
+**詳細手順（2026-12-21 確定）**: [phase8-smoke-test.md](./phase8-smoke-test.md)。一般公開前の必須確認（A-1〜A-14）と、有料開示の再開前の確認（B-1〜B-5）を分けている。ログイン済み施主の口コミの E2E は、公開前には行わない（理由は手順書を参照）。以下は当初の確認項目
 
 - safe_salesperson_profiles の件数が PC-05 と同じこと
 - 管理画面で営業一覧が表示されること
@@ -601,7 +606,7 @@ SELECT
 - **未コミット**: Phase 7（main への統合）の前にコミットが必要（df3fa96 には修正前の #15 が含まれる）
 - **公開後の改善候補**: 今後の migration で関数を新規作成する場合は、PUBLIC に加えて anon からも明示的に剥奪する。本番のデフォルト権限そのものは変更しない（今回の方針）
 
-### BUG-03: QR 口コミの投稿者の誤紐づけ → 修正済み・dev 検証完了（2026-12-22）・本番反映待ち
+### BUG-03: QR 口コミの投稿者の誤紐づけ → 修正済み・本番反映済み（f58ebc9）・完了（2026-12-22）
 
 - **発見**: 2026-12-22 Phase 8 の A-14（本番 SQL Editor・読み取りのみ）。A-8b（登録済み施主 buyer01 のアドレス・Magic Link 方式）の口コミの投稿者が、対象営業本人の sales01 になっていた
 - **原因**: QR 画面の Magic Link 経路が、ブラウザに残っている既存のセッションを、認証したメールとの照合なしに投稿者として採用していた。auth-js 2.100.1 は、戻り URL の code を交換できないとき（code verifier がない・リンクが使用済み）、既存のセッションを残す。加えて、QR 経路（API・RPC）に自己口コミの防止がなかった
@@ -612,7 +617,9 @@ SELECT
   - `src/app/api/review/submit-email-verified/route.ts`: 検証済みトークンの amr（24時間以内のメール認証）を確認する。expected_email と照合する（409）。自己口コミを拒否する（403。対象営業のユーザー ID・ログイン用メール・会社メール。既存の service_role による参照を、この目的に限って使う。2026-12-22 承認）
 - **dev 検証**: V-1〜V-8 すべて PASS（2026-12-22）。詳細は [phase8-smoke-test.md](./phase8-smoke-test.md) の BUG-03 の節
 - **本番反映**: migration は不要。commit → push（ユーザー）→ Vercel デプロイ → 本番での再テスト P-1〜P-4（テスト用の営業 sales01 の QR だけを使う）。ロールバックは Vercel の Instant Rollback（DB の作業は不要）
-- **本番のテストデータ**: 旧 A-8b の口コミ（sales01 の名義）は、本番での再テストが終わるまで残す。その後、後片付けで削除する（別途承認）
+- **本番反映の結果（2026-12-22）**: commit f58ebc9 を push（ユーザー）、Vercel Production / main / Ready（ビルド12秒）。本番での再テスト P-1（buyer01 の Magic Link で投稿）・P-2（別のブラウザでは拒否・営業のログインを維持）・P-3（本人の投稿を拒否）は PASS。P-4（本番 DB の確認）が PASS したら完了とする
+- **完了（2026-12-22）**: P-4（本番 DB の確認）PASS。P-1 の口コミ 1956feba-d30c-4afb-bcbe-49c1ecaa7ea8 が buyer01 に紐づき、同意記録 1件・メールハッシュが整合。P-2・P-3 による追加の投稿なし。テスト営業は pending のまま公開ビューに含まれない
+- **本番のテストデータ**: 2026-12-23 削除完了（旧 A-8b の口コミを含む。C-2 全項目 PASS）
 
 ## 11. PC-01〜PC-09 確認状況（2026-12-18 実測完了）
 
