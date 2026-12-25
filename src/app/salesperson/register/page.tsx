@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import Header from '@/components/Header'
 import { normalizeKana, validateKanaPair } from '@/lib/kana'
+import { isQrReviewAccepting } from '@/lib/reviewRequest'
 
 const PREFECTURES = [
   '北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県',
@@ -847,6 +848,19 @@ export default function SalespersonRegisterPage() {
                   </p>
                 )}
                 <p className="text-stone-500 text-sm leading-relaxed">現在の公開状況はダッシュボードでご確認ください。</p>
+              </div>
+            )}
+
+            {/* 口コミ収集の案内（任意の活動。設定事項とは分けて表示する。受付条件は src/lib/reviewRequest.ts） */}
+            {isQrReviewAccepting(registrationResult) && (
+              <div className="text-left mb-6 px-4 py-3 rounded-xl border bg-stone-50 border-stone-200 text-sm leading-relaxed">
+                <p className="font-semibold text-stone-700 mb-1">
+                  口コミの受付
+                  <span className="ml-2 text-[10px] font-medium text-stone-500 bg-stone-200 px-1.5 py-0.5 rounded align-middle">任意</span>
+                </p>
+                <p className="text-stone-600">
+                  口コミ投稿用のQRコードが発行されています。プロフィールの公開を待たずに、ダッシュボードの「口コミ管理」でQRコードを確認し、お客様に口コミの投稿を依頼できます。お客様の投稿手順と依頼文のひな形も掲載しています。
+                </p>
               </div>
             )}
 

@@ -1,8 +1,8 @@
 'use client'
 // 【停止中】AIマッチング機能は停止中。API側（/api/ai/chat, /api/ai/match-agents）でも停止済み
 const AI_CHAT_PAUSED = true
-// 【一時停止】施主向け一般公開まで営業検索画面を準備中表示にする。再開時は false に戻す
-const SEARCH_PAUSED = true
+// 【一時停止】営業検索画面の準備中表示は src/lib/featureFlags.ts の SEARCH_PAUSED で切り替える（管理画面KPIの注記と共通）
+import { SEARCH_PAUSED } from '@/lib/featureFlags'
 import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'

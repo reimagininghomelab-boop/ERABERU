@@ -82,9 +82,34 @@ P1-1・P1-2・P1-3・P1-4・P1-6・P1-7・P1-8・P1-11・P1-13・P1-14・P2-ADMI
 
 **備考**: P1-2（口コミモデレーション）・P1-6（認証省略確認）・P1-13（不正投稿対策）はセキュリティに関わるが、現行のQR+メール認証+admin手動管理で一般公開は可能。重大な個人情報・同意・公開制御上の問題が発見された場合のみAに昇格する。
 
+**計測基盤 P3・P4（2026-12-25 dev 検証完了・本番未反映・ブランチ feat/onboarding-and-admin-kpi・未コミット）**:
+- P4 営業向けオンボーディング: ダッシュボードの QR カードに「任意」の表示、投稿手順・依頼時のお願い（折りたたみ）、口コミ依頼文のひな形とコピー機能を追加。「会員登録なしで」の文言を修正。登録完了画面に「口コミの受付【任意】」の案内を追加。QR の受付条件は src/lib/reviewRequest.ts（DB の QR 口コミ RPC と同じ pending / active / admin_hidden）
+- P3 管理画面の運営 KPI: src/components/AdminKpiSummary.tsx・src/lib/adminKpi.ts。既存の管理者 RLS の範囲でブラウザから取得し、集計に要る列だけを読む（新規 DB・API・関数なし）。count: 'exact' と range で全件を取得し、総件数と一致しない場合・取得エラーの場合は警告を表示する（0件として表示しない）。JST・週は月曜始まり。テストデータを含み、anonymous_reviews のみ（contract_reviews は含まない）
+- 営業検索の停止フラグ SEARCH_PAUSED を src/lib/featureFlags.ts に共通化（検索画面と KPI の注記で共用）
+- dev 検証（2026-12-25 ユーザー実施）: SQL ①（KPI 照合・status 内訳・列権限・RLS）②（アカウント選定）③（非管理者の RLS：自分のプロフィール 1件・他営業 0件・自分の口コミ 3件・他営業の口コミ 0件）すべて PASS。管理画面と SQL の集計が一致（営業 10・公開条件充足 5 = safe view 5・累計投稿 10・最新版 9・保有営業 4 / 40%）。ブラウザ確認: KPI 表示・再集計・非管理者のアクセス制限・QR カード・任意性の表示・手順と注意事項・依頼文（会社名・氏名・URL の反映）・コピー・スマートフォン幅・検索の準備中表示が PASS。最初に実行した SQL（営業3・口コミ0）は本番で実行した可能性が高いため不採用
+- **実機未検証（PASS と扱わない）**: 登録完了画面の「口コミの受付【任意】」（新規営業登録テストはユーザー判断で省略。コードレビューで代替：追加は表示だけで登録処理は変更なし・所属あり／無所属とも status = pending で表示）、suspended / rejected の QR 非表示（コード上、既存条件と一致することで代替）
+- 自動検証: tsc 0・ESLint 新規 0／既存ページは HEAD と同数・本番相当ビルド（.env*.local のない一時 worktree で dev の NEXT_PUBLIC_* のみ）webpack・Turbopack とも PASS（32ページ）
+- ユニットテスト 11件: [docs/launch-prep/p3-p4-kpi-unit-test.mjs](./docs/launch-prep/p3-p4-kpi-unit-test.mjs)（`node docs/launch-prep/p3-p4-kpi-unit-test.mjs`。JST 境界4・営業 KPI 1・口コミ KPI 4・QR 受付条件 1・依頼文 1）
+- 本番反映後に確認: 管理画面 KPI が本番の SQL ①と一致すること、営業ダッシュボードの QR カード表示、最初の新規営業登録で完了画面の案内
+- 既知の制限（公開後改善）:
+  - 既存の管理画面の一覧（担当者管理・口コミ）は Supabase の取得上限（既定1,000件）でページ分割していない。KPI パネルは対策済み
+  - 管理者判定の方式が混在している: 画面の表示制御は ADMIN_EMAILS（メールアドレス、Header.tsx・admin/page.tsx）、DB のトリガー block_status_self_approve は管理者 UUID、管理者 RLS は auth.uid() と auth.email() が混在（2026-12-25 dev の SQL ①の5で確認）。営業プロフィールの主要な管理者権限は auth.uid() 基準、匿名口コミ（anonymous_reviews）の管理者権限と一部の QR 関連の管理者権限は auth.email() 基準。ポリシー定義は migration になく、RLS は変更していない。実際の境界は RLS とトリガー。方式の整理と docs/security-model.md への記録は既存の「ADMIN_EMAILS 環境変数化」と合わせて行う
+- **計測基盤 P2（詳細な行動分析）: 保留**。利用者数・口コミ数が増えるまで着手しない（2026-12-24 判断）
+
+**計測基盤 P1：登録流入経路の計測（2026-12-25 記録・未実装）**:
+- 採用候補は Vercel Web Analytics の**サーバー側イベント送信**（`@vercel/analytics/server` の `track()`）。ブラウザにスクリプトを置かず、ページビューを送らない。LP の `utm_source` を許可リストで正規化した値（`src`）だけを属性として送り、DB には保存しない
+- 実装前に必要なこと:
+  - パッケージがサーバー側で送る内容（リクエストヘッダー・URL などを自動で付けるか）をソースで確認する
+  - 本番の前に、送信内容を手元で検証する（`fetch` を差し替えたテストで、送り先と本文を記録して確認する。Preview 環境は Deployment Protection により 401 になるため、手元の検証を正とする）
+  - 登録処理を遅らせない・計測のエラーで登録を失敗させない（送信の完了を待たず、例外は握りつぶす）
+  - 重複イベントを防ぐ（新規 INSERT が成功したときだけ送る。OTP の再送・再送信では送らない）
+  - 計測だけを独立して止められる停止フラグを設ける
+  - プライバシーポリシーの外部サービス一覧（Vercel の用途に「アクセス解析」を書き足すか）と、電気通信事業法の外部送信規律の確認
+- 費用: Pro に含まれる独自イベント（属性2つまで・$0.03 / 1,000件）。UTM の集計画面（Web Analytics Plus +$10/月）は使わない
+
 **公開後改善（追加 2026-12-21）**:
 - 管理者メールアドレス直書き（ADMIN_EMAILS）を環境変数化（Header.tsx・admin/page.tsx・AI API 2ルート）。現状はサーバー側認可（AI ルート）と RLS（admin DB 操作）が実際の認可境界のため機能上の問題はない
-- admin/page.tsx の管理者 RLS ポリシーが auth.uid() ベースであることを dev SQL で確認し docs/security-model.md に記録する
+- admin/page.tsx の管理者 RLS ポリシーの判定方式を docs/security-model.md に記録する（2026-12-25 dev 確認: auth.uid() と auth.email() が混在。営業プロフィールの主要な管理者権限は auth.uid()、匿名口コミと一部の QR 関連の管理者権限は auth.email()。統一するかは別途判断）
 - `buyer_style_averages` ビューの不要な権限を剥奪する（`REVOKE ALL ON TABLE public.buyer_style_averages FROM anon, authenticated;`）。現行コードでは使っていないが、作成者の権限で動くため参照元（contract_reviews）の RLS を迂回して読める権限が残っている。本番は0行で、contract_reviews への新規投稿経路もないため公開の妨げにはならない（2026-12-21 本番確認）。ビューそのものの削除も検討する
 - **別案件（2026-12-22 Phase 8 で発見・仕様不具合とは断定しない・要調査）**:
   - 営業登録まわりの案内文が、手動承認を前提としているかどうか（承認待ちの説明・自動承認との関係）
@@ -207,7 +232,7 @@ P1-1・P1-2・P1-3・P1-4・P1-6・P1-7・P1-8・P1-11・P1-13・P1-14・P2-ADMI
 - [x] 口コミ投稿フォーム（星評価・テキスト・成約価格）
 - [x] 検索・フィルター（キーワード・エリア・得意分野・資格）
 - [x] 営業マンセルフ登録フロー
-- [x] 管理者RLS修正（auth.email → auth.uid）
+- [x] 管理者RLS修正（auth.email → auth.uid）（営業プロフィール等。匿名口コミと一部の QR 関連の管理者権限は auth.email() のまま。2026-12-25 確認）
 - [x] Vercel Production Branch 設定修正
 - [x] PC版営業選択UIをマスター・詳細型レイアウトに刷新
 - [x] TOPページ全面再構成・Headerをナビ付き白テーマに刷新

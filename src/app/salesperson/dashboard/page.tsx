@@ -7,6 +7,7 @@ import Header from '@/components/Header'
 import { QRCodeSVG } from 'qrcode.react'
 import { MUNICIPALITIES, PREFECTURES } from '@/lib/municipalities'
 import { normalizeKana, validateKanaPair } from '@/lib/kana'
+import { buildReviewRequestMessage, isQrReviewAccepting } from '@/lib/reviewRequest'
 import Cropper from 'react-easy-crop'
 import type { Area } from 'react-easy-crop'
 
@@ -65,6 +66,8 @@ export default function SalespersonDashboard() {
   const [qrToken, setQrToken] = useState<string>('')
   const [qrReissuing, setQrReissuing] = useState(false)
   const [qrCopied, setQrCopied] = useState(false)
+  // 口コミ依頼文のコピー結果（copied: 成功 / failed: クリップボードを使えない）
+  const [requestCopyState, setRequestCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [offersList, setOffersList] = useState<any[]>([])
 
   const [visibilityUpdating, setVisibilityUpdating] = useState(false)
@@ -525,6 +528,17 @@ export default function SalespersonDashboard() {
     setTimeout(() => setQrCopied(false), 2000)
   }
 
+  const handleCopyRequestMessage = async (message: string) => {
+    try {
+      await navigator.clipboard.writeText(message)
+      setRequestCopyState('copied')
+    } catch {
+      // クリップボードを使えない環境では、表示中の文面を手動でコピーしてもらう
+      setRequestCopyState('failed')
+    }
+    setTimeout(() => setRequestCopyState('idle'), 3000)
+  }
+
   const handleToggleReview = async (id: string, currentStatus: string) => {
     const newStatus = currentStatus === 'visible' ? 'hidden' : 'visible'
     const supabase = createClient()
@@ -849,11 +863,18 @@ export default function SalespersonDashboard() {
         {tab === 'reviews' && (
           <div className="space-y-4">
             {/* QRコード */}
-            {(['pending', 'active', 'admin_hidden'] as string[]).includes(profile.status) && qrToken && (
+            {/* 受付条件は DB の QR 口コミ RPC と同じ status（src/lib/reviewRequest.ts で管理） */}
+            {isQrReviewAccepting(profile.status) && qrToken && (
               <div className="bg-stone-50 rounded-2xl shadow-sm border border-stone-200 p-6">
                 <div className="mb-4">
-                  <p className="text-sm font-bold text-gray-700">口コミ投稿用QRコード</p>
-                  <p className="text-xs text-gray-400 mt-0.5">お客様に読み取ってもらうと、会員登録なしで口コミを投稿できます</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-bold text-gray-700">口コミ投稿用QRコード</p>
+                    <span className="text-[10px] font-medium text-stone-500 bg-stone-200 px-1.5 py-0.5 rounded">任意</span>
+                  </div>
+                  <p className="text-xs text-gray-400 mt-0.5 leading-relaxed">
+                    お客様にQRコードを読み取ってもらうか、URLを送ると口コミ投稿ページが開きます。
+                    口コミの依頼は任意です。プロフィールの公開状況とは別に、現在受け付けています。
+                  </p>
                 </div>
                 <div className="flex flex-col items-center gap-4">
                   <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-sm">
@@ -879,6 +900,72 @@ export default function SalespersonDashboard() {
                       {qrReissuing ? '再発行中...' : 'QRを再発行'}
                     </button>
                   </div>
+                </div>
+
+                {/* 使い方・依頼文（折りたたみ。既定は閉じた状態） */}
+                <div className="mt-5 space-y-2">
+                  <details className="group rounded-xl border border-stone-200 bg-white">
+                    <summary className="cursor-pointer list-none px-4 py-3 text-xs font-semibold text-gray-600 flex items-center justify-between">
+                      お客様の投稿手順・依頼するときのお願い
+                      <span className="text-stone-400 transition group-open:rotate-180">▾</span>
+                    </summary>
+                    <div className="px-4 pb-4 space-y-3 text-xs text-gray-600 leading-relaxed">
+                      <div>
+                        <p className="font-semibold text-gray-700 mb-1">お客様の投稿手順</p>
+                        <ol className="list-decimal pl-5 space-y-0.5">
+                          <li>QRコードを読み取るか、お送りしたURLを開きます</li>
+                          <li>口コミの対象となる担当者（あなた）を確認します</li>
+                          <li>メールアドレスを入力し、届いた認証メールで認証します（パスワードの設定は不要です）</li>
+                          <li>検討の段階を選び、評価とコメントを入力・確認して投稿します</li>
+                        </ol>
+                        <p className="text-stone-400 mt-1">同じお客様が同じ段階で再度投稿した場合は、新しい内容に置き換わります。</p>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-gray-700 mb-1">依頼するときのお願い</p>
+                        <ul className="list-disc pl-5 space-y-0.5">
+                          <li>満足度にかかわらず、担当したお客様に同じように依頼してください</li>
+                          <li>高い評価や、特定の内容を書くようお願いしないでください</li>
+                          <li>お客様の代わりに入力したり、投稿画面を操作したりしないでください</li>
+                          <li>謝礼や特典と引き換えに投稿を依頼しないでください</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </details>
+
+                  {(() => {
+                    const reviewUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/review/${qrToken}`
+                    const requestMessage = buildReviewRequestMessage({
+                      name: displayName,
+                      company: profile.affiliation_status === 'unaffiliated' ? null : profile.company_name,
+                      url: reviewUrl,
+                    })
+                    return (
+                      <details className="group rounded-xl border border-stone-200 bg-white">
+                        <summary className="cursor-pointer list-none px-4 py-3 text-xs font-semibold text-gray-600 flex items-center justify-between">
+                          口コミ依頼文のひな形（LINE・メール用）
+                          <span className="text-stone-400 transition group-open:rotate-180">▾</span>
+                        </summary>
+                        <div className="px-4 pb-4 space-y-2">
+                          <p className="text-xs text-gray-400">必要に応じて編集してお使いください。</p>
+                          <textarea
+                            readOnly
+                            value={requestMessage}
+                            rows={14}
+                            className="w-full text-xs text-gray-800 bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 leading-relaxed resize-y"
+                          />
+                          <button
+                            onClick={() => handleCopyRequestMessage(requestMessage)}
+                            className="w-full text-sm border border-stone-300 text-gray-600 hover:bg-stone-100 font-medium py-2.5 rounded-xl transition"
+                          >
+                            {requestCopyState === 'copied' ? '✓ コピー済み' : '依頼文をコピー'}
+                          </button>
+                          {requestCopyState === 'failed' && (
+                            <p className="text-xs text-amber-700">コピーできませんでした。上の文面を選択してコピーしてください。</p>
+                          )}
+                        </div>
+                      </details>
+                    )
+                  })()}
                 </div>
               </div>
             )}

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import Header from '@/components/Header'
+import AdminKpiSummary from '@/components/AdminKpiSummary'
 import { QRCodeSVG } from 'qrcode.react'
 
 const ADMIN_EMAILS = ['reimagining.home.lab@gmail.com', '1989yo55@gmail.com']
@@ -495,6 +496,8 @@ export default function AdminPage() {
           <h1 className="text-xl font-bold text-gray-800">管理画面</h1>
           <span className="text-xs bg-orange-100 text-orange-600 px-3 py-1 rounded-full font-medium">管理者専用</span>
         </div>
+        {/* 管理者の確認（load 内の ADMIN_EMAILS 判定）が終わった後にだけ描画される */}
+        <AdminKpiSummary />
         {/* タブ */}
         <div className="flex gap-2 mb-6 flex-wrap">
           <button
