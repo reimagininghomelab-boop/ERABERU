@@ -8,7 +8,7 @@ dev（Supabase ERABERU-dev `iesvkpkvuylkgqxdikbi`）だけで行う。本番（`
 - **省略（PASS と扱わない）**: QR の実投稿、ログイン済み施主の実投稿、運営非表示中の営業画面の実機確認、4-2 の一時関数による未確認制限の確認
 - **未検証（PASS と扱わない）**: 本物の create-checkout-session と /api/offers/create の未確認制限（停止フラグにより到達しない）
 - 7 のエラー（PGRST202・Unterminated regexp）は再発なし。原因は推定で、断定しない
-- 本番の手順: [production-release-runbook.md](./production-release-runbook.md)（未実行）
+- 本番の手順: [production-release-runbook.md](./production-release-runbook.md)（2026-12-28 実行済み・成功。申し送り: verification.sql は B（書き込みを含む）と読み取り専用 SQL が同一ファイルのため、本番で全文実行しないこと）
 
 ## 1. DB 検証の結果（2026-12-25 ユーザー実施・完了済み。再実施しない）
 

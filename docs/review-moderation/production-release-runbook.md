@@ -1,9 +1,13 @@
-# 口コミ管理・モデレーション 本番反映手順（2026-12-25 作成・2026-12-28 改訂・未実行）
+# 口コミ管理・モデレーション 本番反映手順（2026-12-25 作成・2026-12-28 実行済み・成功）
 
 - 対象: migration `20261225000000_review_moderation_3axis.sql` → `20261225010000_review_moderation_self_republish.sql`、アプリ（Vercel）、Edge Function `create-checkout-session`
 - 実行者: すべてユーザー（本番 DB 操作・push・デプロイは Claude が行わない）。各段階の実行前に承認を取る
 - 停止フラグ（UNLOCK_PAUSED / OFFERS_PAUSED / AI_INTRO_PAUSED / AI_CHAT_PAUSED / SEARCH_PAUSED）はすべて true のまま。この手順では変更しない
 - 本番にテストデータを作らない。**verification.sql の B は本番で実行しない**（一時 INSERT を含むため）
+
+## 実行結果（2026-12-28・成功）
+
+commit 92e4cd7（旧 8c683a8）。migration 2本の適用・push・Vercel Ready・Edge Function デプロイ・本番 DB 検証（A・M-01・M-02・D）・スモーク（503 の HTTP 応答を含む）を完了。**予定外**: verification.sql 全文が実行され B も本番で走った（35/35 PASS・全ロールバック・C 残存 0。外部副作用は未検証）。**本番では B を実行しない**という本書の規則に反するため、今後は読み取り専用 SQL のみを直接提示する。省略: 営業詳細・ダッシュボード・QR 投稿画面・実投稿・実際の公開／非表示操作・PostgREST キャッシュ更新結果の確認。詳細は TODO.md。以下は実行前に作成した手順（記録として保持）。
 
 ## 2026-12-28 時点の本番の確認結果と改訂点
 

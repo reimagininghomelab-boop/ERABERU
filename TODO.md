@@ -84,7 +84,7 @@ P1-1・P1-2・P1-3・P1-4・P1-6・P1-7・P1-8・P1-11・P1-13・P1-14・P2-ADMI
 
 **開発優先順位（2026-12-25 更新・有料化に向けた方針）**:
 1. 事業専用の電話番号・Stripe 本番の準備（事業側で並行して進める。クリティカルパス）
-2. 口コミ非表示機能（hide_own_review）の復旧（施主向け一般公開の前に必須）→ 口コミ管理・モデレーション（3軸）として実装・dev 検証完了・本番反映準備完了（下記）
+2. 口コミ非表示機能（hide_own_review）の復旧（施主向け一般公開の前に必須）→ 口コミ管理・モデレーション（3軸）として本番反映完了 2026-12-28（下記）
 3. webhook の安全性の改善（保存失敗時に 200 を返さない・再送と復旧の手順）
 4. 返金・問い合わせ対応の整備
 5. 決済機能・Edge Function の整備（Price ID・本番の環境変数・create-checkout-session の再デプロイ・テスト決済の通し確認）
@@ -96,7 +96,16 @@ P1-1・P1-2・P1-3・P1-4・P1-6・P1-7・P1-8・P1-11・P1-13・P1-14・P2-ADMI
 11. P2：保留
 - AI 機能・相談機能は停止を継続する。運営者自身と動作検証の協力者の決済は、初回有料開示の事業 KPI に含めない
 
-**口コミ管理・モデレーション（3軸モデル）（2026-12-25 dev 検証完了・最終レビュー完了・本番反映準備完了・本番未反映・未コミット）**:
+**口コミ管理・モデレーション（3軸モデル）（2026-12-28 本番反映完了・commit 92e4cd7）**:
+- **本番反映完了（2026-12-28・最終判定: 成功）**: 本番 jydawtmlshofviszztbu・main・commit 92e4cd7（旧 8c683a8）。migration 20261225000000・20261225010000 適用成功／push 成功／Vercel Production Ready（13秒）／create-checkout-session 本番デプロイ成功
+  - **完了（本番DB）**: 事前確認 18/18 PASS・分類不能 0件／A-01〜A-08 PASS・A-09 全状態 0件・A-10/A-11 PASS／M-01（代理再公開の廃止）PASS・M-02（営業本人の再公開）PASS／D 営業8名（active 6 は新旧一致・pending 2 は仕様どおり NULL）
+  - **予定外**: verification.sql 全文が本番 SQL Editor で実行され、dev 限定の B も実行された（TOTAL=35 PASS=35 FAIL=0・最後の例外で全ロールバック・C の test_reviews / test_qr_reviews / orphan_logs / test_logs はすべて 0件）。外部への副作用までは検証していない。**今後の本番 SQL は読み取り専用のものだけを直接提示し、書き込みを含む検証 SQL と混在させない**
+  - **完了（スモーク）**: 管理画面・運営KPI（口コミ4分類）・DB 結果と KPI の一致・営業検索の準備中表示・Edge Function の配置済みコード確認（UNLOCK_PAUSED=true・P1-9 の公開状態チェック・未確認制限の反映）・HTTP POST で 503「プロフィール開示機能は現在準備中です」
+  - **省略・未確認（PASS と扱わない）**: 営業詳細ページ・営業ダッシュボード・QR 投稿画面・QR／ログイン済み施主の実投稿・本番での実際の公開／非表示操作・PostgREST キャッシュ更新の実行結果
+  - KPI（12-28 01:17 JST）: 営業 8（会社メール認証済み 7・公開設定 ON 8・公開条件充足 6＝active 6・pending 2）・口コミ 0・保有営業 0
+  - 安全管理: 停止フラグ5種 true 維持・PITR 無効・最新確認済みバックアップ 2026-12-27 04:15:57 JST（取得後の新規ユーザー 4・営業 3）・DB 全体の復元は最終手段・事前確認結果はリポジトリ外に保存済み・復旧用記録と AGENTS.md はコミット対象外
+  - **有料開示・相談の再開前に必須**: 決済経路の未確認制限・営業公開状態チェックの実動作検証／相談 API の未確認制限の実動作検証／決済競合の処理方針の確定／相談受諾機能の実装時に未確認制限を追加／営業詳細ページの確認／ログイン済み施主の口コミ投稿経路の回帰検証（既存の後続課題も維持）
+  - **次工程**: 営業詳細・ダッシュボード・QR 投稿画面の本番での表示確認（実データを変えない範囲）→ 決済・相談再開に向けた上記の検証と方針確定
 - 手順: dev [dev-verification-runbook.md](./docs/review-moderation/dev-verification-runbook.md)（完了）／本番 [production-release-runbook.md](./docs/review-moderation/production-release-runbook.md)（**未実行**。DB → push / Vercel → Edge Function の順。本番では verification.sql の B を実行しない）。DB 操作・SQL・デプロイ・push はユーザーが行う
 - 仕様の正本: 2026-12-25 運営確定仕様＋同日の仕様変更（営業本人の再公開を許可・運営の restore_display 廃止）。3軸 = display_state（unconfirmed / visible / concealed）・moderation_state（none / violation）・review_state（active / superseded）。status は3軸から導出する互換列（BEFORE トリガー＋CHECK 制約）
 - migration（本番では順に適用）: [20261225000000_review_moderation_3axis.sql](./supabase/migrations/20261225000000_review_moderation_3axis.sql)（status が visible / superseded 以外の行があれば中止。visible → visible/none/active、superseded → unconfirmed/none/superseded）→ [20261225010000_review_moderation_self_republish.sql](./supabase/migrations/20261225010000_review_moderation_self_republish.sql)（関数2つの CREATE OR REPLACE のみ）
@@ -208,7 +217,7 @@ P1-1・P1-2・P1-3・P1-4・P1-6・P1-7・P1-8・P1-11・P1-13・P1-14・P2-ADMI
 - [ ] 運営者情報ページ作成
 
 ### 検証（7月）
-- [ ] **施主向け一般公開前・必須** 営業本人による口コミ非表示機能の改修・再開（2026-12-25 3軸モデルで実装・dev 検証完了・本番未反映。上記「口コミ管理・モデレーション」参照）。現状ダッシュボードのボタンは無効（「改修中」）で、`hide_own_review` RPC 未実装（口コミモデレーション恒久設計 P1-2第二段階）。再開後、営業向けトップページに口コミ非表示のFAQを追記する（2026-12-23）
+- [ ] **施主向け一般公開前・必須** 営業本人による口コミ非表示機能の改修・再開（2026-12-25 3軸モデルで実装・本番反映済み（2026-12-28）。上記「口コミ管理・モデレーション」参照）。現状ダッシュボードのボタンは無効（「改修中」）で、`hide_own_review` RPC 未実装（口コミモデレーション恒久設計 P1-2第二段階）。再開後、営業向けトップページに口コミ非表示のFAQを追記する（2026-12-23）
 - [ ] **施主向け一般公開前** 営業検索画面の準備中表示を解除する（`src/app/search/page.tsx` の `SEARCH_PAUSED` を false に戻す）。解除前に検索・マッチングフローを再確認する（2026-12-23 一時停止）
 - [ ] 初回利用導線の通し確認
 - [ ] 営業登録フローの通し確認
