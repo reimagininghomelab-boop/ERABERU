@@ -364,7 +364,8 @@ export default function MyPage() {
                               r.status === 'hidden' ? 'bg-stone-100 text-stone-500' :
                               'bg-amber-100 text-amber-600'
                             }`}>
-                              {r.status === 'visible' ? '公開中' : r.status === 'hidden' ? '非表示' : '確認待ち'}
+                              {/* 投稿者向け: hidden は担当者の確認前・非公開設定・運営の措置を区別しない（投稿者に判断を伝えない） */}
+                              {r.status === 'visible' ? '公開中' : r.status === 'hidden' ? '非公開' : '確認待ち'}
                             </span>
                           </div>
                           {r.rating && (

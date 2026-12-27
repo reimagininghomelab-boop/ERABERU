@@ -381,7 +381,7 @@ export default function AnonymousReviewPage() {
           <span className="text-5xl block mb-2">✅</span>
           <p className="text-lg font-bold text-gray-700">口コミを受け付けました</p>
           <p className="text-sm text-gray-400">
-            確認後に公開されます。ご協力ありがとうございました。
+            ご協力ありがとうございました。
           </p>
         </div>
 
@@ -734,7 +734,6 @@ export default function AnonymousReviewPage() {
             </button>
 
             <p className="text-xs text-gray-300 text-center leading-relaxed">
-              投稿された口コミは管理者が確認してから公開されます。<br />
               個人を特定できる情報は記載しないようにしてください。
             </p>
           </div>

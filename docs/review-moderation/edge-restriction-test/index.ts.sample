@@ -1,0 +1,38 @@
+// dev 専用の一時検証用 Edge Function（本番にデプロイしない・検証後に削除する）
+// 目的: create-checkout-session の未確認制限ブロックだけを、共有の停止フラグ（UNLOCK_PAUSED）を解除せずに実機で確認する。
+//   - 本物の create-checkout-session とは別名の関数。Stripe には接続せず、Checkout も作成しない
+//   - 判定部分は supabase/functions/create-checkout-session/index.ts の未確認制限ブロックと同じ
+//     （呼び出し元のトークンで is_salesperson_review_restricted を実行 → 失敗は 500・制限中は 409・未制限は 200）
+// 拡張子 .sample: Deno の型を持たないため、リポジトリの TypeScript チェック・next build の対象に入れない（コピー先の supabase/functions は tsconfig で除外済み）
+// 使い方: docs/review-moderation/dev-verification-runbook.md の「4. Edge Function」
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+const json = (body: unknown, status: number) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+  })
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, content-type' } })
+  }
+  const authHeader = req.headers.get('Authorization')
+  if (!authHeader?.startsWith('Bearer ')) return json({ error: 'Unauthorized' }, 401)
+
+  const { salesperson_id } = await req.json().catch(() => ({}))
+  if (!salesperson_id) return json({ error: 'salesperson_id is required' }, 400)
+
+  const supabaseUser = createClient(
+    Deno.env.get('SUPABASE_URL') ?? '',
+    Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+    { global: { headers: { Authorization: authHeader } } }
+  )
+  const { data: restricted, error: restrictionError } = await supabaseUser
+    .rpc('is_salesperson_review_restricted', { p_salesperson_id: salesperson_id })
+  if (restrictionError || restricted !== false) {
+    return json({ restricted: true, rpc_error_code: restrictionError?.code ?? null }, restrictionError ? 500 : 409)
+  }
+  return json({ restricted: false }, 200)
+})

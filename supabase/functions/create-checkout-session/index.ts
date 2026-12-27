@@ -71,6 +71,25 @@ Deno.serve(async (req) => {
       })
     }
 
+    // 未確認制限: 有効な未確認口コミ（本人未確認・運営措置なし・置き換えなし）がある営業は新規の有料開示を受け付けない。
+    // 判定は DB 関数 is_salesperson_review_restricted（API・画面と共通）。呼び出し元のトークンで実行する。
+    // 取得に失敗した場合は Checkout を作成しない（安全側）。
+    // 注: Checkout 作成後〜決済完了までに新しい口コミが届いても、完了した決済は無効にしない（webhook は再判定しない）。
+    const supabaseUser = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+      { global: { headers: { Authorization: authHeader } } }
+    )
+    const { data: restricted, error: restrictionError } = await supabaseUser
+      .rpc('is_salesperson_review_restricted', { p_salesperson_id: salesperson_id })
+    if (restrictionError || restricted !== false) {
+      if (restrictionError) console.error('[create-checkout-session] review restriction check error', restrictionError.code)
+      return new Response(JSON.stringify({ error: 'この担当者は現在、未確認の口コミがあるためプロフィール開示を受け付けていません' }), {
+        status: restrictionError ? 500 : 409,
+        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+      })
+    }
+
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [{

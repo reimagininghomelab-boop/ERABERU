@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
+import { fetchReviewRestriction, REVIEW_RESTRICTION_API_ERROR } from '@/lib/reviewModeration'
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const VALID_TIMINGS = ['3ヶ月以内', '半年以内', '1年以内', 'まだ未定'] as const
@@ -86,6 +87,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
   }
   if (!sp) return NextResponse.json({ error: '営業マンが見つかりません' }, { status: 404 })
+
+  // 未確認制限: 有効な未確認口コミがある営業への新規相談は受け付けない（停止フラグが優先。判定は DB 関数で共通化）
+  const restriction = await fetchReviewRestriction(supabase, salesperson_id)
+  if (restriction.error) {
+    console.error('[offers/create] review restriction check error', { code: restriction.error })
+    return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 })
+  }
+  if (restriction.restricted) {
+    return NextResponse.json({ error: REVIEW_RESTRICTION_API_ERROR }, { status: 409 })
+  }
 
   // 重複オファー事前確認
   const { data: existing, error: existingError } = await supabase

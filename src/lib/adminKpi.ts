@@ -185,6 +185,45 @@ export function computeReviewKpi(rows: KpiReviewRow[], salespersonIds: ReadonlyS
   }
 }
 
+// 口コミの3軸（admin_get_review_states の戻り値の一部）
+export type KpiReviewStateRow = {
+  id: string
+  display_state: string | null
+  moderation_state: string | null
+  review_state: string | null
+}
+
+// 最新版口コミ（status ≠ superseded）の状態別内訳。運営非表示は施主向け集計と分けて数える
+export type ReviewStateBreakdown = {
+  // 営業が公開（施主に本文を表示）
+  visible: number
+  // 営業が非表示（本文は非表示。施主向けの件数・評価には含む）
+  concealed: number
+  // 営業が未確認（未確認制限の対象）
+  unconfirmed: number
+  // 運営が非表示（施主向けの件数・評価から除外。営業の表示状態は問わない）
+  adminHidden: number
+  // 3軸を取得できない・想定外の値（取得の不一致の確認用。通常は0）
+  unknown: number
+}
+
+export function computeReviewStateBreakdown(rows: KpiReviewRow[], states: KpiReviewStateRow[]): ReviewStateBreakdown {
+  const stateMap = new Map(states.map((s) => [s.id, s]))
+  const result: ReviewStateBreakdown = { visible: 0, concealed: 0, unconfirmed: 0, adminHidden: 0, unknown: 0 }
+  for (const r of rows) {
+    if (r.status === 'superseded') continue
+    const st = stateMap.get(r.id)
+    if (!st || st.review_state !== 'active') { result.unknown++; continue }
+    if (st.moderation_state === 'violation') { result.adminHidden++; continue }
+    if (st.moderation_state !== 'none') { result.unknown++; continue }
+    if (st.display_state === 'visible') result.visible++
+    else if (st.display_state === 'concealed') result.concealed++
+    else if (st.display_state === 'unconfirmed') result.unconfirmed++
+    else result.unknown++
+  }
+  return result
+}
+
 export function formatRatio(numerator: number, denominator: number): string {
   if (denominator === 0) return '—'
   return `${Math.round((numerator / denominator) * 1000) / 10}%`

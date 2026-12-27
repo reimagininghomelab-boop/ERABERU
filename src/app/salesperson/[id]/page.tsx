@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
 import Header from '@/components/Header'
 import { maskedName } from '@/lib/kana'
+import { isReviewRestricted, parseReviewSummary, REVIEW_RESTRICTION_BUYER_MESSAGE, type ReviewSummary } from '@/lib/reviewModeration'
 import type { User } from '@supabase/supabase-js'
 
 const OFFER_TIMINGS = ['3ヶ月以内', '半年以内', '1年以内', 'まだ未定'] as const
@@ -36,7 +37,8 @@ function SalespersonDetailContent() {
   const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState('')
   const [reviews, setReviews] = useState<any[]>([])
-  const [reviewStats, setReviewStats] = useState<{ total: number; visible: number; rate: number | null; avg_rating: number | null } | null>(null)
+  // 口コミ集計（get_salesperson_review_summary）。取得できない場合は null（未確認制限は安全側で「制限中」として扱う）
+  const [reviewSummary, setReviewSummary] = useState<ReviewSummary | null>(null)
   const [isFavorited, setIsFavorited] = useState(false)
   const [favoriteLoading, setFavoriteLoading] = useState(false)
   const [allAnonReviews, setAllAnonReviews] = useState<any[]>([])
@@ -109,7 +111,7 @@ function SalespersonDetailContent() {
     setAllAnonReviews([])
     setUserSubmittedPhases([])
     setMyReviewIds(new Set())
-    setReviewStats(null)
+    setReviewSummary(null)
     setIsFavorited(false)
     setPaymentPending(false)
     setPaymentTimeout(false)
@@ -150,7 +152,7 @@ function SalespersonDetailContent() {
       const SUPA_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
       const SUPA_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 
-      // Step1: 公開データとstatsをanonキーで直接fetch（Supabaseクライアントの認証キューを迂回）
+      // Step1: 公開データと口コミ集計をanonキーで直接fetch（Supabaseクライアントの認証キューを迂回）
       const [publicResult, statsResult] = await Promise.allSettled([
         fetch(`${SUPA_URL}/rest/v1/safe_salesperson_profiles?select=*&id=eq.${id}`, {
           headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}` },
@@ -159,7 +161,7 @@ function SalespersonDetailContent() {
           if (!r.ok) throw new Error(`safe_salesperson_profiles ${r.status}`)
           return r.json().then((arr: any[]) => arr[0] ?? null)
         }),
-        fetch(`${SUPA_URL}/rest/v1/rpc/get_salesperson_review_stats`, {
+        fetch(`${SUPA_URL}/rest/v1/rpc/get_salesperson_review_summary`, {
           method: 'POST',
           headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ p_salesperson_id: id }),
@@ -179,8 +181,8 @@ function SalespersonDetailContent() {
       }
       setAgent(publicResult.value)
       setAgentLoadState('found')
-      if (statsResult.status === 'fulfilled' && statsResult.value) {
-        setReviewStats(statsResult.value)
+      if (statsResult.status === 'fulfilled') {
+        setReviewSummary(parseReviewSummary(statsResult.value))
       }
 
       // Step2: 認証チェック（公開データ表示後に非同期で実行）
@@ -331,8 +333,11 @@ function SalespersonDetailContent() {
     setFavoriteLoading(false)
   }
 
+  // 未確認制限（有効な未確認口コミが1件以上）。停止フラグ（UNLOCK_PAUSED / OFFERS_PAUSED）が優先。サーバー側でも同じ条件で拒否する
+  const reviewRestricted = isReviewRestricted(reviewSummary)
+
   const handleUnlockClick = () => {
-    if (UNLOCK_PAUSED) return
+    if (UNLOCK_PAUSED || reviewRestricted) return
     if (!user) {
       router.push(`/auth/login?redirect=${encodeURIComponent(`/salesperson/${id}?autoUnlock=1`)}`)
       return
@@ -371,6 +376,7 @@ function SalespersonDetailContent() {
   }
 
   const handleOfferSubmit = async () => {
+    if (reviewRestricted) return
     if (!offerMessage.trim() || !offerName.trim()) return
     setOfferSending(true)
     setOfferError('')
@@ -455,7 +461,7 @@ function SalespersonDetailContent() {
       <Header backButton />
 
       {/* 開示確認モーダル */}
-      {showConfirmModal && !UNLOCK_PAUSED && (
+      {showConfirmModal && !UNLOCK_PAUSED && !reviewRestricted && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 overflow-y-auto py-8">
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-5 my-auto">
             <div>
@@ -577,16 +583,16 @@ function SalespersonDetailContent() {
           </div>
 
           {/* 星評価・口コミ件数（優先表示） */}
-          {reviewStats && reviewStats.total > 0 && (
+          {reviewSummary && reviewSummary.total_count > 0 && (
             <div className="mb-5">
-              {reviewStats.avg_rating !== null ? (
-                <div className="flex items-center gap-2">
-                  <span className="text-amber-400 text-base">{'★'.repeat(Math.round(reviewStats.avg_rating))}{'☆'.repeat(5 - Math.round(reviewStats.avg_rating))}</span>
-                  <span className="text-sm font-semibold text-gray-700">{reviewStats.avg_rating} / 5.0</span>
-                  <span className="text-xs text-gray-400">口コミ {reviewStats.visible}件</span>
+              {reviewSummary.avg_rating !== null ? (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="text-amber-400 text-base">{'★'.repeat(Math.round(reviewSummary.avg_rating))}{'☆'.repeat(5 - Math.round(reviewSummary.avg_rating))}</span>
+                  <span className="text-sm font-semibold text-gray-700">{reviewSummary.avg_rating} / 5.0</span>
+                  <span className="text-xs text-gray-400">評価 {reviewSummary.rated_count}件・口コミ総数 {reviewSummary.total_count}件</span>
                 </div>
               ) : (
-                <p className="text-xs text-gray-400">口コミ {reviewStats.visible}件</p>
+                <p className="text-xs text-gray-400">口コミ総数 {reviewSummary.total_count}件（評価の対象となる口コミはまだありません）</p>
               )}
             </div>
           )}
@@ -721,19 +727,23 @@ function SalespersonDetailContent() {
                 </div>
               )
             })()}
-            {reviewStats && reviewStats.total > 0 && (
+            {reviewSummary && reviewSummary.total_count > 0 && (
               <div>
-                <p className="text-xs text-gray-400 mb-1">口コミ公開率</p>
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 bg-stone-200 rounded-full h-2">
-                    <div
-                      className="bg-green-400 h-2 rounded-full transition-all"
-                      style={{ width: `${reviewStats.rate ?? 0}%` }}
-                    />
-                  </div>
-                  <span className="text-sm font-semibold text-gray-700">{reviewStats.rate ?? 0}%</span>
-                  <span className="text-xs text-gray-400">（{reviewStats.visible}/{reviewStats.total}件）</span>
+                <p className="text-xs text-gray-400 mb-1">口コミの表示状況（口コミ総数 {reviewSummary.total_count}件）</p>
+                <div className="flex w-full h-2 rounded-full overflow-hidden bg-stone-200">
+                  <div className="bg-green-400 h-2" style={{ width: `${reviewSummary.visible_rate ?? 0}%` }} />
+                  <div className="bg-stone-400 h-2" style={{ width: `${reviewSummary.concealed_rate ?? 0}%` }} />
+                  <div className="bg-amber-300 h-2" style={{ width: `${reviewSummary.unconfirmed_rate ?? 0}%` }} />
                 </div>
+                <ul className="mt-2 grid grid-cols-3 gap-2 text-xs">
+                  <li className="text-gray-600"><span className="inline-block w-2 h-2 rounded-full bg-green-400 mr-1" />公開 {reviewSummary.visible_count}件（{reviewSummary.visible_rate ?? 0}%）</li>
+                  <li className="text-gray-600"><span className="inline-block w-2 h-2 rounded-full bg-stone-400 mr-1" />担当者が非表示 {reviewSummary.concealed_count}件（{reviewSummary.concealed_rate ?? 0}%）</li>
+                  <li className="text-gray-600"><span className="inline-block w-2 h-2 rounded-full bg-amber-300 mr-1" />未確認 {reviewSummary.unconfirmed_count}件（{reviewSummary.unconfirmed_rate ?? 0}%）</li>
+                </ul>
+                <p className="text-[11px] text-gray-400 mt-2 leading-relaxed">
+                  平均評価は、公開中と担当者が非表示にした口コミ（評価 {reviewSummary.rated_count}件）で集計しています。担当者が未確認の口コミは評価に含みません。
+                  運営が利用規約等に基づき非表示にした口コミは、件数・評価に含みません。
+                </p>
               </div>
             )}
           </div>
@@ -969,7 +979,8 @@ function SalespersonDetailContent() {
                           r.status === 'hidden' ? 'bg-stone-100 text-stone-500' :
                           'bg-amber-100 text-amber-600'
                         }`}>
-                          {r.status === 'visible' ? '公開中' : r.status === 'hidden' ? '非表示' : '確認待ち'}
+                          {/* 投稿者向け: hidden は担当者の確認前・非公開設定・運営の措置を区別しない（投稿者に判断を伝えない） */}
+                          {r.status === 'visible' ? '公開中' : r.status === 'hidden' ? '非公開' : '確認待ち'}
                         </span>
                         {r.rating && (
                           <span className="text-xs text-amber-500 ml-auto">
@@ -1020,6 +1031,11 @@ function SalespersonDetailContent() {
             </p>
             <p className="text-gray-400 text-xs">プロフィール開示機能は現在準備中です。</p>
               </>
+            ) : reviewRestricted ? (
+              <>
+            <p className="text-gray-800 font-bold text-base mb-1">詳細プロフィールの開示</p>
+            <p className="text-gray-500 text-sm">{REVIEW_RESTRICTION_BUYER_MESSAGE}</p>
+              </>
             ) : (
               <>
             <p className="text-gray-800 font-bold text-base mb-1">この営業担当者への相談を始める</p>
@@ -1059,6 +1075,8 @@ function SalespersonDetailContent() {
               <p className="text-sm font-bold text-gray-700">相談リクエストを送信しました</p>
               <p className="text-xs text-gray-400">担当者側で内容を確認し、ご連絡差し上げます。</p>
             </div>
+          ) : reviewRestricted ? (
+            <p className="text-xs text-gray-500">{REVIEW_RESTRICTION_BUYER_MESSAGE}</p>
           ) : !showOfferForm ? (
             <button
               onClick={() => setShowOfferForm(true)}

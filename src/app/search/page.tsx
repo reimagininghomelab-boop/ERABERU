@@ -9,6 +9,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import Header from '@/components/Header'
 import { maskedName } from '@/lib/kana'
+import { parseReviewSummary, type ReviewSummary } from '@/lib/reviewModeration'
 
 // ─── 型 ───────────────────────────────────────────────────────────
 const SALES_STYLE_AXES = [
@@ -229,7 +230,7 @@ function AiSearchModal({ onClose, onSearchComplete, agents }: {
 
 // ─── 詳細パネル（PC右カラム） ────────────────────────────────────────
 function DetailPanel({ agent, unlockedData, signedImageUrl, onSignedUrlError, reviews, reviewStats, reviewsLoading, onViewContact }: {
-  agent: any; unlockedData: any | null; signedImageUrl: string | null; onSignedUrlError: () => void; reviews: any[]; reviewStats: { total: number; visible: number; rate: number | null; avg_rating: number | null } | null; reviewsLoading: boolean; onViewContact: (agentId: string) => void
+  agent: any; unlockedData: any | null; signedImageUrl: string | null; onSignedUrlError: () => void; reviews: any[]; reviewStats: ReviewSummary | null; reviewsLoading: boolean; onViewContact: (agentId: string) => void
 }) {
   const ai = (agent.ai_summary ?? null) as AISummary | null
   const salesStyles = (agent.sales_styles ?? {}) as Record<string, number>
@@ -332,29 +333,25 @@ function DetailPanel({ agent, unlockedData, signedImageUrl, onSignedUrlError, re
       <div className="bg-white rounded-2xl border border-stone-200 p-5">
         <div className="flex items-baseline gap-3 mb-4">
           <p className="text-sm font-bold text-gray-700">口コミ・お客様の声</p>
-          {!reviewsLoading && reviewStats && reviewStats.total > 0 && <span className="text-xs text-gray-400">{reviewStats.visible}件</span>}
+          {!reviewsLoading && reviewStats && reviewStats.total_count > 0 && <span className="text-xs text-gray-400">口コミ総数 {reviewStats.total_count}件</span>}
           {mostRecentDate && <span className="text-xs text-gray-400 ml-auto">直近：{mostRecentDate}</span>}
         </div>
         {reviewsLoading ? (
           <p className="text-sm text-gray-400">読み込み中...</p>
-        ) : !reviewStats || reviewStats.total === 0 ? (
+        ) : !reviewStats || reviewStats.total_count === 0 ? (
           <p className="text-sm text-gray-400">まだ口コミはありません</p>
         ) : (
           <>
             {reviewStats.avg_rating !== null && (
-              <div className="flex items-center gap-2 mb-3">
+              <div className="flex items-center gap-2 mb-1">
                 <span className="text-amber-400 text-sm">{'★'.repeat(Math.round(reviewStats.avg_rating))}{'☆'.repeat(5 - Math.round(reviewStats.avg_rating))}</span>
                 <span className="text-sm font-semibold text-gray-700">{reviewStats.avg_rating} / 5.0</span>
+                <span className="text-xs text-gray-400">評価 {reviewStats.rated_count}件</span>
               </div>
             )}
-            {reviewStats.rate !== null && (
-              <div className="flex items-center gap-2 mb-3">
-                <div className="flex-1 bg-stone-200 rounded-full h-1.5">
-                  <div className="bg-green-400 h-1.5 rounded-full" style={{ width: `${reviewStats.rate}%` }} />
-                </div>
-                <span className="text-xs text-gray-500">公開率 {reviewStats.rate}%</span>
-              </div>
-            )}
+            <p className="text-xs text-gray-500 mb-3">
+              公開 {reviewStats.visible_count}件（{reviewStats.visible_rate ?? 0}%）・担当者が非表示 {reviewStats.concealed_count}件（{reviewStats.concealed_rate ?? 0}%）・未確認 {reviewStats.unconfirmed_count}件（{reviewStats.unconfirmed_rate ?? 0}%）
+            </p>
             {reviews.length > 0 && (
               <>
                 {reviewKeywords.length > 0 && (
@@ -448,7 +445,7 @@ function SearchContent() {
   const [filterQualification, setFilterQualification] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('id'))
   const [selectedReviews, setSelectedReviews] = useState<any[]>([])
-  const [selectedReviewStats, setSelectedReviewStats] = useState<{ total: number; visible: number; rate: number | null; avg_rating: number | null } | null>(null)
+  const [selectedReviewStats, setSelectedReviewStats] = useState<ReviewSummary | null>(null)
   const [reviewsLoading, setReviewsLoading] = useState(false)
   const [showAiModal, setShowAiModal] = useState(false)
   const [showLoginGate, setShowLoginGate] = useState(false)
@@ -493,12 +490,12 @@ function SearchContent() {
         .eq('status', 'visible')
         .order('created_at', { ascending: false })
         .limit(6),
-      supabase.rpc('get_salesperson_review_stats', { p_salesperson_id: agentId }),
+      supabase.rpc('get_salesperson_review_summary', { p_salesperson_id: agentId }),
     ])
     // このリクエスト以降に新しいリクエストが発行されていた場合は結果を破棄する
     if (latestReviewRequestIdRef.current !== requestId) return
     setSelectedReviews(reviewsRes.data ?? [])
-    setSelectedReviewStats(statsRes.data ?? null)
+    setSelectedReviewStats(parseReviewSummary(statsRes.data))
     setReviewsLoading(false)
   }, [])
 

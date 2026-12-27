@@ -5,8 +5,19 @@ import { createClient } from '@/lib/supabase'
 import Header from '@/components/Header'
 import AdminKpiSummary from '@/components/AdminKpiSummary'
 import { QRCodeSVG } from 'qrcode.react'
+import { ADMIN_ACTION_LABELS, DISPLAY_STATE_LABELS, adminModerationOptions, reviewRpcErrorMessage, type AdminModerationAction, type DisplayState } from '@/lib/reviewModeration'
 
 const ADMIN_EMAILS = ['reimagining.home.lab@gmail.com', '1989yo55@gmail.com']
+// admin_get_review_states の戻り値（QR口コミの3軸と直近の運営措置）
+type AdminReviewState = {
+  id: string
+  salesperson_id: string
+  display_state: string
+  moderation_state: string
+  review_state: string
+  moderated_at: string | null
+  moderation_reason: string | null
+}
 // 【一時停止】実営業テスト期間中はAI紹介文の生成/再生成を停止する。再開時は false に戻す
 // API 側（/api/ai/sales-intro, /api/ai/auto-regenerate）でも同様に停止している
 const AI_INTRO_PAUSED = true
@@ -138,6 +149,8 @@ export default function AdminPage() {
   const [aiErrors, setAiErrors] = useState<Record<string, string>>({})
   const [anonReviews, setAnonReviews] = useState<any[]>([])
   const [anonApprovingId, setAnonApprovingId] = useState<string | null>(null)
+  // QR口コミの3軸（admin_get_review_states）を取得できなかった場合は操作させない
+  const [reviewStatesError, setReviewStatesError] = useState(false)
   const [qrReissuingId, setQrReissuingId] = useState<string | null>(null)
   const [qrTokenMap, setQrTokenMap] = useState<Record<string, string>>({})
   // undefined は読み込み中、null は取得失敗（migration 未適用・権限不足など）
@@ -214,7 +227,21 @@ export default function AdminPage() {
       }
       if (applicationsResult.error) setApplicationsLoadError(applicationsResult.error)
       if (applicationsResult.data) applyApplications(applicationsResult.data)
-      if (anonData) setAnonReviews(anonData)
+      if (anonData) {
+        // 3軸と直近の運営措置は管理者専用 RPC で取得して結合する（3軸の列はクライアントに SELECT 権限がない）
+        const { data: stateRows, error: stateError } = await supabase.rpc('admin_get_review_states')
+        if (stateError) {
+          console.error('[admin] admin_get_review_states error', { code: stateError.code })
+          setReviewStatesError(true)
+          setAnonReviews(anonData)
+        } else {
+          const stateMap = new Map(((stateRows ?? []) as AdminReviewState[]).map((s) => [s.id, s]))
+          setAnonReviews(anonData.map((r) => {
+            const st = stateMap.get(r.id)
+            return st ? { ...r, display_state: st.display_state, moderation_state: st.moderation_state, review_state: st.review_state, moderated_at: st.moderated_at, moderation_reason: st.moderation_reason } : r
+          }))
+        }
+      }
       if (offerData) setOffers(offerData)
       setLoading(false)
     }
@@ -416,28 +443,29 @@ export default function AdminPage() {
     setAiGeneratingId(null)
   }
 
-  const handleAnonShow = async (reviewId: string) => {
-    setAnonApprovingId(reviewId)
+  // QR口コミの運営措置（admin_moderate_review）。理由は必須で、営業担当者のダッシュボードに表示される。
+  // 運営の非表示・解除は営業の表示状態（display_state）を変えない。直接の status 更新は DB で拒否される
+  const handleAnonModerate = async (review: { id: string }, action: AdminModerationAction) => {
+    const reason = window.prompt(
+      `${ADMIN_ACTION_LABELS[action]}\n理由を入力してください（必須）。理由は営業担当者のダッシュボードに表示されます。投稿者を特定できる情報は書かないでください。`
+    )
+    if (reason === null) return
+    if (!reason.trim()) { alert('理由を入力してください。'); return }
+    setAnonApprovingId(review.id)
     const supabase = createClient()
-    const { error } = await supabase
-      .from('anonymous_reviews')
-      .update({ status: 'visible' })
-      .eq('id', reviewId)
-    if (!error) {
-      setAnonReviews((prev) => prev.map((r) => r.id === reviewId ? { ...r, status: 'visible', is_approved: true } : r))
-    }
-    setAnonApprovingId(null)
-  }
-
-  const handleAnonHide = async (reviewId: string) => {
-    setAnonApprovingId(reviewId)
-    const supabase = createClient()
-    const { error } = await supabase
-      .from('anonymous_reviews')
-      .update({ status: 'hidden' })
-      .eq('id', reviewId)
-    if (!error) {
-      setAnonReviews((prev) => prev.map((r) => r.id === reviewId ? { ...r, status: 'hidden', is_approved: false } : r))
+    const { data, error } = await supabase.rpc('admin_moderate_review', { p_review_id: review.id, p_action: action, p_reason: reason })
+    if (error) {
+      alert(reviewRpcErrorMessage(error.message))
+    } else if (data) {
+      const next = data as { display_state: string; moderation_state: string; status: string }
+      setAnonReviews((prev) => prev.map((r) => r.id === review.id ? {
+        ...r,
+        display_state: next.display_state,
+        moderation_state: next.moderation_state,
+        status: next.status,
+        moderated_at: action === 'violate' ? new Date().toISOString() : action === 'clear' ? null : r.moderated_at,
+        moderation_reason: action === 'violate' ? reason.trim() : action === 'clear' ? null : r.moderation_reason,
+      } : r))
     }
     setAnonApprovingId(null)
   }
@@ -578,11 +606,7 @@ export default function AdminPage() {
             r._type === 'qr' ? anonApprovingId === r.id : approvingId === r.id
 
           const handleToggle = (r: any) => {
-            if (r._type === 'qr') {
-              r.status === 'hidden' ? handleAnonShow(r.id) : handleAnonHide(r.id)
-            } else {
-              r.is_approved ? handleReject(r.id) : handleApprove(r.id)
-            }
+            r.is_approved ? handleReject(r.id) : handleApprove(r.id)
           }
 
           return displayed.length === 0 ? (
@@ -628,8 +652,45 @@ export default function AdminPage() {
                     <p className="text-sm text-gray-700 leading-relaxed">{r.content}</p>
                   </div>
 
+                  {r._type === 'qr' && (
+                    <div className="mb-3 space-y-1">
+                      <div className="flex flex-wrap gap-1.5">
+                        {r.display_state && (
+                          <span className="text-[11px] bg-stone-200 text-stone-700 px-2 py-0.5 rounded-full">
+                            営業：{DISPLAY_STATE_LABELS[r.display_state as DisplayState] ?? r.display_state}
+                          </span>
+                        )}
+                        {r.moderation_state === 'violation' && (
+                          <span className="text-[11px] bg-red-100 text-red-700 px-2 py-0.5 rounded-full">運営により非表示</span>
+                        )}
+                      </div>
+                      {r.moderation_state === 'violation' && r.moderation_reason && (
+                        <p className="text-xs text-red-700 whitespace-pre-wrap">
+                          理由：{r.moderation_reason}{r.moderated_at ? `（${new Date(r.moderated_at).toLocaleDateString('ja-JP')}）` : ''}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {r._type === 'qr' ? (
+                    <div className="flex flex-wrap gap-2">
+                      {reviewStatesError || !r.display_state ? (
+                        <p className="text-xs text-amber-700">口コミの状態を取得できないため操作できません。ページを再読み込みしてください。</p>
+                      ) : adminModerationOptions(r.moderation_state, r.review_state).map((action) => (
+                        <button
+                          key={action}
+                          onClick={() => handleAnonModerate(r, action)}
+                          disabled={isProcessing(r)}
+                          className={`flex-1 font-bold py-2.5 rounded-xl transition text-sm disabled:opacity-50 ${
+                            action === 'violate' ? 'bg-red-100 hover:bg-red-200 text-red-700' : 'bg-green-500 hover:bg-green-400 text-white'}`}
+                        >
+                          {isProcessing(r) ? '処理中...' : ADMIN_ACTION_LABELS[action]}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
                   <div className="flex gap-2">
-                    {(r._type === 'qr' ? r.status === 'hidden' : !r.is_approved) ? (
+                    {!r.is_approved ? (
                       <button
                         onClick={() => handleToggle(r)}
                         disabled={isProcessing(r)}
@@ -643,10 +704,11 @@ export default function AdminPage() {
                         disabled={isProcessing(r)}
                         className="flex-1 bg-stone-200 hover:bg-stone-300 disabled:opacity-50 text-gray-700 font-bold py-2.5 rounded-xl transition text-sm"
                       >
-                        {isProcessing(r) ? '処理中...' : r._type === 'qr' ? '非表示にする' : '非公開にする'}
+                        {isProcessing(r) ? '処理中...' : '非公開にする'}
                       </button>
                     )}
                   </div>
+                  )}
                 </div>
               ))}
             </div>

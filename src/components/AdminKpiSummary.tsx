@@ -1,16 +1,20 @@
 'use client'
 // 管理画面の KPI サマリー。管理者の確認後（admin/page.tsx の読み込み完了後）にだけ描画する。
-// データは既存の管理者 RLS の範囲でブラウザから取得する（新しい API・関数・service_role は使わない）。
+// データは既存の管理者 RLS の範囲でブラウザから取得する（service_role は使わない）。
+// 口コミの3軸（営業の表示状態・運営の措置）は管理者専用 RPC admin_get_review_states で取得する。
 // 取得する列は集計に必要なものだけ（氏名・メールアドレス・本文などは取得しない）。
 import { useCallback, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import {
   computeReviewKpi,
+  computeReviewStateBreakdown,
   computeSalespersonKpi,
   formatRatio,
   getJstPeriodStarts,
   type KpiReviewRow,
+  type KpiReviewStateRow,
   type KpiSalespersonRow,
+  type ReviewStateBreakdown,
   type PeriodCounts,
   type ReviewKpi,
   type SalespersonKpi,
@@ -58,6 +62,34 @@ async function fetchAllRows<T>(table: string, columns: string): Promise<FetchRes
   }
 }
 
+// RPC（admin_get_review_states）の全件取得。fetchAllRows と同じく件数と取得行数を照合する
+async function fetchAllReviewStates(): Promise<FetchResult<KpiReviewStateRow>> {
+  try {
+    const supabase = createClient()
+    const rows: KpiReviewStateRow[] = []
+    let total: number | null = null
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const from = rows.length
+      const { data, error, count } = await supabase
+        .rpc('admin_get_review_states', {}, { count: 'exact' })
+        .range(from, from + PAGE_SIZE - 1)
+      if (error) {
+        console.error('[admin-kpi] review states load error', { code: error.code })
+        return { ok: false, error: `口コミの状態の取得に失敗しました（${error.code || 'unknown'}）` }
+      }
+      if (count == null) return { ok: false, error: '口コミの状態の件数を取得できませんでした' }
+      total = count
+      const pageRows = (data ?? []) as KpiReviewStateRow[]
+      rows.push(...pageRows)
+      if (pageRows.length === 0 || rows.length >= total) break
+    }
+    return { ok: true, rows, count: total ?? rows.length, complete: total !== null && rows.length === total }
+  } catch (e) {
+    console.error('[admin-kpi] review states load exception', { e })
+    return { ok: false, error: '口コミの状態の取得中にエラーが発生しました' }
+  }
+}
+
 type KpiState =
   | { phase: 'loading' }
   | {
@@ -65,6 +97,7 @@ type KpiState =
       collectedAt: Date
       salesperson: { kpi: SalespersonKpi; complete: boolean; count: number } | { error: string }
       review: { kpi: ReviewKpi; complete: boolean; count: number } | { error: string } | null
+      reviewStates: { breakdown: ReviewStateBreakdown; complete: boolean } | { error: string } | null
     }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -139,9 +172,10 @@ const formatJst = (d: Date) =>
 
 // 取得と集計（state は更新しない）
 async function collectKpi(): Promise<KpiState> {
-    const [sp, rv] = await Promise.all([
+    const [sp, rv, st] = await Promise.all([
       fetchAllRows<KpiSalespersonRow>('salesperson_profiles', 'id, status, is_visible, affiliation_status, company_email_verified_at, created_at'),
       fetchAllRows<KpiReviewRow>('anonymous_reviews', 'id, salesperson_id, status, created_at'),
+      fetchAllReviewStates(),
     ])
     const collectedAt = new Date()
     const periods = getJstPeriodStarts(collectedAt)
@@ -156,7 +190,13 @@ async function collectKpi(): Promise<KpiState> {
         ? null
         : { kpi: computeReviewKpi(rv.rows, new Set(sp.rows.map((r) => r.id)), periods), complete: rv.complete, count: rv.count }
 
-    return { phase: 'loaded', collectedAt, salesperson, review }
+    const reviewStates = !rv.ok
+      ? null
+      : !st.ok
+        ? { error: st.error }
+        : { breakdown: computeReviewStateBreakdown(rv.rows, st.rows), complete: rv.complete && st.complete && st.count === rv.count }
+
+    return { phase: 'loaded', collectedAt, salesperson, review, reviewStates }
 }
 
 export default function AdminKpiSummary() {
@@ -265,8 +305,31 @@ export default function AdminKpiSummary() {
                   <div className="grid grid-cols-3 gap-2">
                     <Stat label="累計投稿回数" value={`${kpi.submissions}`} note="上書き前の旧版・非表示を含む" />
                     <Stat label="最新版口コミ件数" value={`${kpi.latest}`} note="上書き前の旧版を除く。非表示を含む" />
-                    <Stat label="うち非表示" value={`${kpi.latestHidden}`} note="最新版のうち status = hidden" />
+                    <Stat label="うち非表示" value={`${kpi.latestHidden}`} note="最新版のうち status = hidden（未確認・営業非表示・運営非表示）" />
                   </div>
+                  {state.reviewStates && ('error' in state.reviewStates ? (
+                    <ErrorBox message={state.reviewStates.error} />
+                  ) : (() => {
+                    const { breakdown: b, complete: stComplete } = state.reviewStates
+                    return (
+                      <>
+                        {!stComplete && (
+                          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                            口コミと状態の取得件数が一致しません。再集計してください。
+                          </p>
+                        )}
+                        <div className="grid grid-cols-4 gap-2">
+                          <Stat label="営業が公開" value={`${b.visible}`} note="施主に本文を表示" />
+                          <Stat label="営業が非表示" value={`${b.concealed}`} note="件数・評価には含む" />
+                          <Stat label="営業が未確認" value={`${b.unconfirmed}`} note="未確認制限の対象" />
+                          <Stat label="運営が非表示" value={`${b.adminHidden}`} note="施主向け集計から除外" />
+                        </div>
+                        {b.unknown > 0 && (
+                          <p className="text-[11px] text-amber-700">状態を判定できない最新版口コミが {b.unknown}件あります。再集計しても残る場合はデータを確認してください。</p>
+                        )}
+                      </>
+                    )
+                  })())}
                   <div className="grid grid-cols-2 gap-2">
                     <Stat label="口コミ保有営業" value={`${kpi.holders}`} note="最新版口コミが1件以上（非表示を含む）" />
                     <Stat

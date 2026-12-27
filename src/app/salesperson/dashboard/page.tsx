@@ -8,6 +8,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { MUNICIPALITIES, PREFECTURES } from '@/lib/municipalities'
 import { normalizeKana, validateKanaPair } from '@/lib/kana'
 import { buildReviewRequestMessage, isQrReviewAccepting } from '@/lib/reviewRequest'
+import { DISPLAY_STATE_LABELS, historyActionLabel, reviewRpcErrorMessage, salespersonDisplayOptions, type DisplayState } from '@/lib/reviewModeration'
 import Cropper from 'react-easy-crop'
 import type { Area } from 'react-easy-crop'
 
@@ -16,6 +17,37 @@ import type { Area } from 'react-easy-crop'
 const AI_INTRO_PAUSED = true
 
 type Tab = 'reviews' | 'settings' | 'preview' | 'offers' | 'company'
+
+// get_my_salesperson_reviews の戻り値（投稿者を特定できる列・運営の操作者は含まない）
+type ReviewHistoryItem = {
+  recorded_at: string
+  action: string
+  actor_role: string
+  from_display_state: string
+  to_display_state: string
+  from_moderation_state: string
+  to_moderation_state: string
+  reason: string | null
+}
+type MyReview = {
+  id: string
+  phase: string
+  rating: number | null
+  content: string | null
+  source: string | null
+  created_at: string
+  review_brand_name: string | null
+  review_brand_status: string | null
+  display_state: string
+  moderation_state: string
+  status: string
+  moderated_at: string | null
+  moderation_reason: string | null
+  history: ReviewHistoryItem[] | null
+}
+
+// 運営の措置に関する問い合わせ先（口コミ専用の窓口は準備中のため、既存の運営連絡先を案内する）
+const OPERATOR_CONTACT_EMAIL = 'ie.hitooshi@gmail.com'
 
 type SavedAffiliationInfo = {
   affiliationStatus: 'affiliated' | 'unaffiliated'
@@ -61,7 +93,11 @@ export default function SalespersonDashboard() {
   const router = useRouter()
   const [tab, setTab] = useState<Tab>('reviews')
   const [profile, setProfile] = useState<any>(null)
-  const [anonReviews, setAnonReviews] = useState<any[]>([])
+  const [anonReviews, setAnonReviews] = useState<MyReview[]>([])
+  const [reviewsLoadError, setReviewsLoadError] = useState(false)
+  // 口コミの表示操作（salesperson_set_review_display）中の口コミID・エラー
+  const [reviewActionId, setReviewActionId] = useState<string | null>(null)
+  const [reviewActionError, setReviewActionError] = useState<{ id: string; message: string } | null>(null)
   const [loading, setLoading] = useState(true)
   const [qrToken, setQrToken] = useState<string>('')
   const [qrReissuing, setQrReissuing] = useState(false)
@@ -244,13 +280,14 @@ export default function SalespersonDashboard() {
         if (foundPref) setCorePrefecture(foundPref)
       }
 
-      const { data: ar } = await supabase
-        .from('anonymous_reviews')
-        .select('id, rating, content, phase, source, status, created_at')
-        .eq('salesperson_id', own.id)
-        .neq('status', 'superseded')
-        .order('created_at', { ascending: false })
-      if (ar) setAnonReviews(ar)
+      // 本人の有効な口コミ（置き換え済みを除く）と運営の措置・履歴。投稿者を特定できる列は返らない
+      const { data: ar, error: arError } = await supabase.rpc('get_my_salesperson_reviews')
+      if (arError) {
+        console.error('[dashboard] get_my_salesperson_reviews error', { code: arError.code })
+        setReviewsLoadError(true)
+      } else {
+        setAnonReviews((ar ?? []) as MyReview[])
+      }
 
       const { data: offersData } = await supabase
         .from('offers')
@@ -539,13 +576,25 @@ export default function SalespersonDashboard() {
     setTimeout(() => setRequestCopyState('idle'), 3000)
   }
 
-  const handleToggleReview = async (id: string, currentStatus: string) => {
-    const newStatus = currentStatus === 'visible' ? 'hidden' : 'visible'
+  // 口コミの表示状態の変更（未確認 → 公開／非表示、公開 → 非表示）。理由は不要。判定・記録は DB 関数が行う
+  const handleSetReviewDisplay = async (reviewId: string, next: DisplayState) => {
+    if (reviewActionId) return
+    setReviewActionId(reviewId)
+    setReviewActionError(null)
     const supabase = createClient()
-    const { error } = await supabase.from('anonymous_reviews').update({ status: newStatus }).eq('id', id)
-    if (!error) {
-      setAnonReviews((prev) => prev.map((r) => r.id === id ? { ...r, status: newStatus } : r))
+    const { error } = await supabase.rpc('salesperson_set_review_display', { p_review_id: reviewId, p_display_state: next })
+    if (error) {
+      setReviewActionError({ id: reviewId, message: reviewRpcErrorMessage(error.message) })
+    } else {
+      const { data: fresh, error: freshError } = await supabase.rpc('get_my_salesperson_reviews')
+      if (freshError) {
+        // 変更は完了しているため、画面上の状態だけ更新する（履歴は再読み込みで表示）
+        setAnonReviews((prev) => prev.map((r) => r.id === reviewId ? { ...r, display_state: next, status: next === 'visible' ? 'visible' : 'hidden' } : r))
+      } else {
+        setAnonReviews((fresh ?? []) as MyReview[])
+      }
     }
+    setReviewActionId(null)
   }
 
   const onCropComplete = useCallback((_: Area, areaPixels: Area) => {
@@ -739,7 +788,9 @@ export default function SalespersonDashboard() {
   const reviewsByPhase = PHASE_META.reduce((acc, p) => {
     acc[p.key] = anonReviews.filter((r) => r.phase === p.key)
     return acc
-  }, {} as Record<string, any[]>)
+  }, {} as Record<string, MyReview[]>)
+  // 未確認制限の対象（有効な未確認口コミ）。DB 関数 is_salesperson_review_restricted と同じ条件
+  const unconfirmedReviewCount = anonReviews.filter((r) => r.display_state === 'unconfirmed' && r.moderation_state === 'none').length
 
   return (
     <main className="min-h-screen bg-stone-100">
@@ -970,6 +1021,23 @@ export default function SalespersonDashboard() {
               </div>
             )}
 
+            {/* 未確認の口コミ（未確認制限） */}
+            {reviewsLoadError ? (
+              <div className="bg-red-50 border border-red-200 rounded-2xl p-4">
+                <p className="text-sm text-red-700">口コミを読み込めませんでした。ページを再読み込みしてください。</p>
+              </div>
+            ) : unconfirmedReviewCount > 0 && (
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 space-y-1.5">
+                <p className="text-sm font-bold text-amber-800">未確認の口コミが {unconfirmedReviewCount}件あります</p>
+                <p className="text-xs text-amber-800 leading-relaxed">
+                  内容を確認し、「公開する」または「非表示にする」を選んでください。未確認の口コミがある間は、施主による新しいプロフィール開示・相談の送信と、相談の受諾ができません（すべて確認すると自動で解除されます）。
+                </p>
+                <p className="text-[11px] text-amber-700 leading-relaxed">
+                  非表示にした口コミも、件数と平均評価には含まれます。非表示の件数・割合は施主にも表示されます。公開・非表示はいつでも切り替えられます。
+                </p>
+              </div>
+            )}
+
             {/* フェーズ別口コミ */}
             {PHASE_META.map(({ key, label, badge }) => {
               const phaseRevs = reviewsByPhase[key] ?? []
@@ -979,42 +1047,120 @@ export default function SalespersonDashboard() {
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-2">
                       <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${badge}`}>{label}</span>
-                      <span className="text-xs text-gray-400">{visibleCount}/{phaseRevs.length}件表示中</span>
+                      <span className="text-xs text-gray-400">{visibleCount}/{phaseRevs.length}件公開中</span>
                     </div>
                   </div>
                   {phaseRevs.length === 0 ? (
                     <p className="text-sm text-gray-400">まだ口コミはありません</p>
                   ) : (
                     <div className="space-y-4">
-                      {phaseRevs.map((r) => (
-                        <div key={r.id} className={`rounded-xl border p-4 transition ${r.status === 'hidden' ? 'border-stone-100 bg-stone-50 opacity-60' : 'border-stone-200 bg-white'}`}>
+                      {phaseRevs.map((r) => {
+                        const adminHidden = r.moderation_state === 'violation'
+                        const options = salespersonDisplayOptions(r.display_state, r.moderation_state)
+                        const displayLabel = DISPLAY_STATE_LABELS[r.display_state as DisplayState] ?? r.display_state
+                        const history = r.history ?? []
+                        const busy = reviewActionId === r.id
+                        return (
+                        <div
+                          key={r.id}
+                          className={`rounded-xl border p-4 transition ${
+                            adminHidden ? 'border-red-200 bg-white'
+                            : r.display_state === 'unconfirmed' ? 'border-amber-300 bg-white'
+                            : r.status === 'visible' ? 'border-stone-200 bg-white'
+                            : 'border-stone-100 bg-stone-50'}`}
+                        >
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex-1 min-w-0">
-                              {r.rating && (
+                              <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                                {adminHidden ? (
+                                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-red-100 text-red-700">運営により非表示</span>
+                                ) : (
+                                  <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
+                                    r.display_state === 'unconfirmed' ? 'bg-amber-100 text-amber-800'
+                                    : r.display_state === 'visible' ? 'bg-green-100 text-green-700'
+                                    : 'bg-stone-200 text-stone-600'}`}>{displayLabel}</span>
+                                )}
+                              </div>
+                              {r.rating != null && (
                                 <p className="text-sm text-amber-400 mb-1">
                                   {'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}
                                 </p>
                               )}
-                              <p className={`text-sm leading-relaxed ${r.status === 'hidden' ? 'text-gray-400' : 'text-gray-700'}`}>
+                              <p className={`text-sm leading-relaxed whitespace-pre-wrap ${r.status === 'visible' || r.display_state === 'unconfirmed' ? 'text-gray-700' : 'text-gray-500'}`}>
                                 {r.content}
                               </p>
                               <p className="text-xs text-gray-400 mt-1.5">
-                                {new Date(r.created_at).toLocaleDateString('ja-JP')}
-                                {r.status === 'hidden' && <span className="ml-2 text-stone-400">（非表示中）</span>}
+                                投稿日 {new Date(r.created_at).toLocaleDateString('ja-JP')}
                               </p>
                             </div>
-                            {/* 第一段階: 営業の直接status更新をDB側で停止したため一時無効化。第二段階で hide_own_review RPC に接続予定 */}
-                            <button
-                              onClick={() => handleToggleReview(r.id, r.status)}
-                              disabled
-                              title="口コミの非公開機能は現在改修中です"
-                              className="shrink-0 text-xs font-medium px-3 py-1.5 rounded-lg border border-stone-200 text-stone-400 cursor-not-allowed"
-                            >
-                              改修中
-                            </button>
+                            {options.length > 0 && (
+                              <div className="shrink-0 flex flex-col gap-1.5">
+                                {options.includes('visible') && (
+                                  <button
+                                    onClick={() => handleSetReviewDisplay(r.id, 'visible')}
+                                    disabled={reviewActionId !== null}
+                                    className="text-xs font-medium px-3 py-1.5 rounded-lg bg-green-500 hover:bg-green-400 disabled:bg-gray-200 disabled:text-gray-500 text-white transition"
+                                  >
+                                    {busy ? '処理中...' : '公開する'}
+                                  </button>
+                                )}
+                                {options.includes('concealed') && (
+                                  <button
+                                    onClick={() => handleSetReviewDisplay(r.id, 'concealed')}
+                                    disabled={reviewActionId !== null}
+                                    className="text-xs font-medium px-3 py-1.5 rounded-lg border border-stone-300 text-gray-600 hover:bg-stone-100 disabled:opacity-50 transition"
+                                  >
+                                    {busy ? '処理中...' : '非表示にする'}
+                                  </button>
+                                )}
+                              </div>
+                            )}
                           </div>
+
+                          {reviewActionError?.id === r.id && (
+                            <p className="text-xs text-red-600 mt-2">{reviewActionError.message}</p>
+                          )}
+
+                          {!adminHidden && r.display_state === 'concealed' && (
+                            <p className="text-[11px] text-gray-400 mt-2">
+                              非表示中です（本文は施主に表示されません。件数・平均評価には含まれます）。「公開する」でいつでも公開に戻せます。
+                            </p>
+                          )}
+
+                          {adminHidden && (
+                            <div className="mt-3 rounded-lg bg-red-50 border border-red-100 px-3 py-2.5 space-y-1">
+                              <p className="text-xs font-semibold text-red-700">
+                                運営がこの口コミを非表示にしました{r.moderated_at ? `（${new Date(r.moderated_at).toLocaleDateString('ja-JP')}）` : ''}
+                              </p>
+                              {r.moderation_reason && (
+                                <p className="text-xs text-red-700 whitespace-pre-wrap">理由：{r.moderation_reason}</p>
+                              )}
+                              <p className="text-[11px] text-red-600">
+                                この口コミは本文を表示せず、件数・平均評価・表示割合の集計からも除外しています。ご本人による表示状態の変更はできません。
+                              </p>
+                              <p className="text-[11px] text-red-600">
+                                この措置についてのお問い合わせは、運営（{OPERATOR_CONTACT_EMAIL}）までご連絡ください。
+                              </p>
+                            </div>
+                          )}
+
+                          {history.length > 0 && (
+                            <details className="mt-2">
+                              <summary className="cursor-pointer text-[11px] text-gray-400">変更履歴（{history.length}件）</summary>
+                              <ul className="mt-1.5 space-y-1">
+                                {history.map((h, i) => (
+                                  <li key={i} className="text-[11px] text-gray-500 leading-relaxed">
+                                    {new Date(h.recorded_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                                    {'　'}{historyActionLabel(h.action, h.to_display_state)}
+                                    {h.reason && <span className="block pl-3 text-gray-400">理由：{h.reason}</span>}
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          )}
                         </div>
-                      ))}
+                        )
+                      })}
                     </div>
                   )}
                 </div>
@@ -1348,6 +1494,14 @@ export default function SalespersonDashboard() {
         {/* ===== 相談リクエストタブ ===== */}
         {tab === 'offers' && (
           <div className="space-y-4">
+            {/* 未確認制限: 相談の受諾は制限中（現在、受諾の操作は画面にない。受諾機能を追加する際は is_salesperson_review_restricted でサーバー側も判定する） */}
+            {unconfirmedReviewCount > 0 && (
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+                <p className="text-xs text-amber-800 leading-relaxed">
+                  未確認の口コミが {unconfirmedReviewCount}件あるため、新しい相談の受付と相談の受諾を制限しています。「口コミ」タブで確認すると自動で解除されます。
+                </p>
+              </div>
+            )}
             {offersList.length === 0 ? (
               <div className="bg-stone-50 rounded-2xl shadow-sm border border-stone-200 p-10 text-center space-y-2">
                 <p className="text-2xl">📬</p>
